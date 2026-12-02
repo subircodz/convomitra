@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from convomitra.core.state import AuditLog
+from convomitra.core.audit import AuditLog
 
 
 def test_audit_event_is_persisted_and_returned(tmp_path) -> None:
