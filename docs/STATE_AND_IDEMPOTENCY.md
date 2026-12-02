@@ -80,3 +80,12 @@ Events are returned newest first with a bounded result limit. Timestamps must be
 The `EmergencyStopStore` persists a global outbound stop flag in SQLite. A new database starts with the stop active. Releasing it requires an explicit call to `deactivate(reason)`; activating it again requires `activate(reason)`. Both transitions record a non-empty reason and timestamp.
 
 If the control row is missing, reads fail closed and report the stop as active. Database read errors must also be treated by the future outbound guard as a block, never as permission to send. The provider adapter must check the state immediately before each send. This cannot recall an outbound message already handed to the provider, and it is not yet wired into an outbound authorization guard.
+
+
+## Central outbound authorization
+
+The `OutboundPolicyGuard` is the provider-independent authorization gate for proposed replies. It does not send messages. It re-evaluates the configured group rule itself, or checks the persistent approved-contact store and personal sender classification for private replies. It also verifies that the reply recipient is the sender of the inbound event, that the inbound event has an active processing claim, that global automation is enabled, and that the emergency stop is inactive.
+
+Before allowing a reply, the guard atomically acquires both the sender cooldown and the relevant rule cooldown. It then reserves a single outbound authorization for the provider/message pair. A second authorization attempt for the same inbound event is rejected even when cooldown durations are zero. All authorization decisions are written to the metadata audit log. If required state or audit storage is unavailable, the guard blocks the reply.
+
+The provider adapter must call this guard immediately before sending and must not expose a separate path that bypasses it. This repository does not yet contain a provider adapter or outbound send implementation, so the guard is not proof of a complete end-to-end sending system. The authorization reservation is at-most-once: if a process crashes after authorization but before sending, the event requires manual reconciliation rather than automatic retry.
