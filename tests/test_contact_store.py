@@ -1,4 +1,4 @@
-from convomitra.core.state import ApprovedContactStore
+from convomitra.core.contacts import ApprovedContactStore
 
 
 def test_contact_is_not_approved_by_default(tmp_path) -> None:
