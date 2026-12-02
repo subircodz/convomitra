@@ -66,13 +66,14 @@ Progress:
 - SQLite-backed inbound message claims implemented and tested.
 - Duplicate claims are rejected across repeated calls, store recreation, and concurrent workers.
 - SQLite-backed approved-contact storage and fail-closed private-contact policy implemented and tested.
-- Cooldowns, audit events, outbound authorization, and emergency stop remain outstanding.
+- Persistent per-contact and per-rule cooldown reservations implemented and tested.
+- Audit events, central outbound authorization, and emergency stop remain outstanding.
 
 Deliverables:
 - Persistent message identity and processing state.
 - Duplicate-message protection.
 - Persistent approved-contact allowlist and private-contact eligibility policy.
-- Per-contact and per-rule cooldown controls.
+- Atomic per-contact and per-rule cooldown controls.
 - Outbound reply authorization policy.
 - Audit events.
 - Emergency stop.
