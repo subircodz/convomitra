@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from convomitra.core.state import CooldownStore
+from convomitra.core.cooldowns import CooldownStore
 
 
 def test_first_action_is_allowed_and_early_repeat_is_blocked(tmp_path) -> None:
