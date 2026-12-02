@@ -55,3 +55,14 @@ The separate `evaluate_private_contact` policy permits a message only when all o
 Business accounts are rejected. Missing, uncertain, or invalid sender classification is rejected. The provider adapter is responsible for mapping absent or uncertain metadata to `SenderKind.UNKNOWN`; this policy does not attempt to infer account type from message text.
 
 This is a provider-independent policy and storage layer. It does not yet connect to a WhatsApp contact list or send messages.
+
+
+## Persistent cooldowns
+
+The `CooldownStore` provides an atomic cooldown reservation keyed by a scope and subject identifier. Use separate scopes for independent controls, for example `contact` with a sender ID and `rule` with a rule ID. The duration is supplied by owner configuration; this implementation does not choose product defaults.
+
+The first acquisition is allowed. A repeated acquisition is blocked until the configured number of seconds has elapsed. The exact boundary is inclusive: an action is allowed when elapsed time is equal to the cooldown duration. A zero-second duration disables waiting. Acquisitions are serialized with an immediate SQLite write transaction, so concurrent workers cannot both acquire the same cooldown at the same time.
+
+The caller should acquire a cooldown immediately before attempting an outbound action. A failed send still consumes the cooldown in this conservative first version. This can delay a later retry, but avoids a rapid retry loop when provider delivery is uncertain. The store accepts an injected timezone-aware timestamp for deterministic tests and persists timestamps in UTC.
+
+Cooldown reservation is not an outbound authorization guard by itself. The future central guard must check contact eligibility, trigger validity, duplicate state, cooldowns, automation state, and emergency stop together before the provider adapter can send.
