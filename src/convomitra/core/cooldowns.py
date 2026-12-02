@@ -58,7 +58,7 @@ class CooldownStore:
         validated: list[tuple[str, str, int | float]] = []
         for scope, subject_id, duration in reservations:
             scope = require_non_empty_string(scope, "scope")
-            subject_id = ProcessedMessageStore._validate_identifier(subject_id, "subject_id")
+            subject_id = require_non_empty_string(subject_id, "subject_id")
             if (
                 isinstance(duration, bool)
                 or not isinstance(duration, (int, float))
@@ -124,8 +124,8 @@ class CooldownStore:
         identifies the contact or rule within that scope. The optional clock
         value is injectable for deterministic tests and must be timezone-aware.
         """
-        scope = ProcessedMessageStore._validate_identifier(scope, "scope")
-        subject_id = ProcessedMessageStore._validate_identifier(subject_id, "subject_id")
+        scope = require_non_empty_string(scope, "scope")
+        subject_id = require_non_empty_string(subject_id, "subject_id")
         if (
             isinstance(cooldown_seconds, bool)
             or not isinstance(cooldown_seconds, (int, float))
