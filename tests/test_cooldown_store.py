@@ -80,3 +80,34 @@ def test_invalid_cooldown_duration_is_rejected(tmp_path, value) -> None:
     store = CooldownStore(tmp_path / "state.sqlite3")
     with pytest.raises(ValueError, match="non-negative"):
         store.try_acquire("contact", "contact-1", value)
+
+
+def test_multi_key_acquisition_is_atomic_when_one_key_is_blocked(tmp_path) -> None:
+    store = CooldownStore(tmp_path / "state.sqlite3")
+    start = datetime(2026, 12, 3, 10, 0, tzinfo=UTC)
+    assert store.try_acquire("rule", "rule-1", 300, now=start) is True
+
+    acquired = store.try_acquire_many(
+        (
+            ("contact", "contact-1", 300),
+            ("rule", "rule-1", 300),
+        ),
+        now=start + timedelta(seconds=10),
+    )
+    assert acquired is False
+
+    # The contact key must not have been consumed by the failed combined attempt.
+    assert store.try_acquire(
+        "contact", "contact-1", 300, now=start + timedelta(seconds=10)
+    ) is True
+
+
+def test_multi_key_acquisition_records_all_keys_together(tmp_path) -> None:
+    store = CooldownStore(tmp_path / "state.sqlite3")
+    start = datetime(2026, 12, 3, 10, 0, tzinfo=UTC)
+    assert store.try_acquire_many(
+        (("contact", "contact-1", 60), ("rule", "rule-1", 120)),
+        now=start,
+    ) is True
+    assert store.try_acquire("contact", "contact-1", 60, now=start) is False
+    assert store.try_acquire("rule", "rule-1", 120, now=start) is False
