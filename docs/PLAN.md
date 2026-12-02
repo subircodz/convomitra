@@ -67,7 +67,8 @@ Progress:
 - Duplicate claims are rejected across repeated calls, store recreation, and concurrent workers.
 - SQLite-backed approved-contact storage and fail-closed private-contact policy implemented and tested.
 - Persistent per-contact and per-rule cooldown reservations implemented and tested.
-- Audit events, central outbound authorization, and emergency stop remain outstanding.
+- Metadata-only append audit log implemented and tested.
+- Central outbound authorization and emergency stop remain outstanding.
 
 Deliverables:
 - Persistent message identity and processing state.
@@ -75,8 +76,8 @@ Deliverables:
 - Persistent approved-contact allowlist and private-contact eligibility policy.
 - Atomic per-contact and per-rule cooldown controls.
 - Outbound reply authorization policy.
-- Audit events.
-- Emergency stop.
+- Metadata-only audit events.
+- Global emergency stop.
 
 Acceptance criteria:
 - Reprocessing the same message cannot send a second reply.
