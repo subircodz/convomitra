@@ -1,6 +1,10 @@
-# CONVOMITRA
+<p align="center">
+  <img src="assets/brand/convomitra-mark.svg" alt="CONVOMITRA original brand mark" width="112">
+</p>
 
-**Your conversations. Your voice. Your AI.**
+<h1 align="center">CONVOMITRA</h1>
+
+<p align="center"><strong>Your conversations. Your voice. Your AI.</strong></p>
 
 CONVOMITRA is a planned self-hosted AI-powered personal communication assistant for WhatsApp. It is being designed to help a person manage selected conversations with configurable rules, contact controls, language-aware responses, and clear safeguards.
 
@@ -87,6 +91,13 @@ The WhatsApp Business App and the official Cloud API also have different capabil
 Unofficial WhatsApp Web or linked-device automation may introduce account, privacy, reliability, and terms-of-service risks. No integration can honestly be described as ban-proof or risk-free. CONVOMITRA will document integration limitations and will not implement techniques intended to evade platform anti-abuse systems.
 
 **The WhatsApp connector has not yet been finalized.** Do not assume that group monitoring or automated replies are currently working.
+
+## Dashboard design
+
+The dashboard will have a premium, modern, conversation-inspired experience with an original CONVOMITRA identity. It will not use the WhatsApp logo or copy its exact interface. The first brand mark and detailed visual direction are available in the repository:
+
+- [Dashboard design direction](docs/DASHBOARD_DESIGN.md)
+- [Original CONVOMITRA brand mark](assets/brand/convomitra-mark.svg)
 
 ## Proposed technical architecture
 
