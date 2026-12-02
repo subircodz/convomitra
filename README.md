@@ -22,8 +22,11 @@ CONVOMITRA is not intended to be a bulk messaging tool, lead-generation bot, uns
 ### 1. Configurable group message rules
 
 - Monitor only groups explicitly selected by the owner.
-- Match messages containing both the words Demo and Python in the same message.
-- Match without case sensitivity.
+- Configure the required keywords or phrases without changing application code.
+- Require every configured keyword or phrase to appear in the same message.
+- Match without case sensitivity, using whole-word or whole-phrase boundaries.
+- Start with Demo AND Python as the default rule.
+- Allow the owner to change the rule, for example to Tomorrow AND Gen AI.
 - Configure active days of the week.
 - Configure a start time and end time.
 - Use Asia/Kolkata as the initial default timezone.
@@ -35,7 +38,22 @@ The initial proposed schedule is daily from 2:30 AM to 7:30 AM IST. The schedule
 
 A group match is not permission to send unrelated promotions. Automated replies must remain relevant to the message that triggered them.
 
-### 2. Personal contact assistant
+### 2. Premium owner dashboard
+
+The planned dashboard will have an original, modern visual identity designed around the clarity and familiarity of a conversational messaging app, without copying WhatsApp branding or its exact interface.
+
+Design direction:
+- Original CONVOMITRA logo and visual language.
+- Deep ink and warm neutral surfaces with a distinctive green/teal accent.
+- Clear conversation-inspired navigation and message activity views.
+- Focused controls for group selection, keyword rules, schedules, approved contacts, cooldowns, and emergency stop.
+- Responsive layout for desktop and mobile.
+- Accessible contrast, readable typography, and restrained motion.
+- No WhatsApp logo, copied iconography, or misleading implication of Meta affiliation.
+
+The dashboard is a design requirement, not an implemented feature yet.
+
+### 3. Personal contact assistant
 
 - Respond only to incoming private messages from contacts approved by the owner.
 - Use conversation history where available and appropriate.
@@ -46,7 +64,7 @@ A group match is not permission to send unrelated promotions. Automated replies 
 - Avoid initiating conversations or sending follow-up messages when the other person has stopped replying.
 - Avoid inventing the owner's activities, opinions, feelings, availability, or commitments.
 
-### 3. Owner controls and accountability
+### 4. Owner controls and accountability
 
 Planned controls include:
 
@@ -113,7 +131,7 @@ This project is at the planning and initial implementation stage.
 | Configurable schedule | Planned, not implemented |
 | Approved-contact assistant | Planned, not implemented |
 | Conversation context and language handling | Planned, not implemented |
-| Dashboard | Planned, not implemented |
+| Dashboard | Design direction documented, implementation not started |
 | Audit logging and emergency stop | Planned, not implemented |
 | Automated tests | Not yet established |
 
@@ -134,6 +152,10 @@ CONVOMITRA is a planned self-hosted AI-powered personal WhatsApp communication a
 ### Can CONVOMITRA monitor any WhatsApp group?
 
 That is not currently established. The official WhatsApp Groups API has restrictions and does not provide general access to arbitrary existing groups. The supported integration must be determined before this feature can be promised.
+
+### Can I configure the group keywords?
+
+Yes. The default rule is Demo AND Python, but the owner can change it to phrases such as Tomorrow AND Gen AI. Every configured entry must appear in the same message. Matching is case-insensitive and does not match partial words. The configuration feature is being implemented.
 
 ### Can I choose which groups CONVOMITRA monitors?
 
@@ -162,6 +184,12 @@ No third-party automation approach can guarantee that an account will never be r
 ### Does CONVOMITRA use a cloud AI service?
 
 The proposed design includes optional local model support through Ollama. The final AI configuration has not yet been implemented or finalized.
+
+## Dashboard design direction
+
+The dashboard will use a new CONVOMITRA identity rather than copying WhatsApp. It will take inspiration from the ease of use of modern messaging products while using original components, a distinct color palette, custom logo artwork, and its own navigation system. The intended experience is premium, responsive, uncluttered, and practical on both a phone and a desktop.
+
+Dashboard design is part of the product requirements. It is not yet a working UI.
 
 ## Project goals
 
