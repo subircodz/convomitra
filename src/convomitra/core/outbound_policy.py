@@ -57,6 +57,8 @@ class OutboundAuthorizationConfig:
     rule_cooldown_seconds: int | float = 0
 
     def __post_init__(self) -> None:
+        if not isinstance(self.enabled, bool):
+            raise ValueError("enabled must be a boolean.")
         for field_name, duration in (
             ("contact_cooldown_seconds", self.contact_cooldown_seconds),
             ("rule_cooldown_seconds", self.rule_cooldown_seconds),
@@ -115,15 +117,16 @@ class OutboundPolicyGuard:
         decision: OutboundDecision,
     ) -> OutboundDecision:
         try:
+            message = getattr(intent, "message", None)
             self.audit_log.record_event(
                 event_type="outbound_authorization",
                 decision="allowed" if decision.allowed else "blocked",
                 reason=decision.reason.value,
                 occurred_at=datetime.now().astimezone(),
-                provider=intent.provider,
-                message_id=intent.message.message_id,
-                sender_id=intent.message.sender_id,
-                conversation_id=intent.message.conversation_id,
+                provider=getattr(intent, "provider", None),
+                message_id=getattr(message, "message_id", None),
+                sender_id=getattr(message, "sender_id", None),
+                conversation_id=getattr(message, "conversation_id", None),
             )
         except Exception:
             return OutboundDecision(False, OutboundDecisionReason.AUDIT_UNAVAILABLE)
@@ -150,6 +153,11 @@ class OutboundPolicyGuard:
             )
 
         message = intent.message
+        if not isinstance(message, InboundMessage):
+            return self._record(
+                intent,
+                OutboundDecision(False, OutboundDecisionReason.INVALID_TRIGGER),
+            )
         if (
             not isinstance(intent.provider, str)
             or not intent.provider.strip()
@@ -174,7 +182,13 @@ class OutboundPolicyGuard:
             )
 
         if message.conversation_type is ConversationType.GROUP:
-            group_decision = evaluate_group_message(message, self.group_config)
+            try:
+                group_decision = evaluate_group_message(message, self.group_config)
+            except Exception:
+                return self._record(
+                    intent,
+                    OutboundDecision(False, OutboundDecisionReason.GROUP_POLICY_REJECTED),
+                )
             if not group_decision.allowed:
                 return self._record(
                     intent,
