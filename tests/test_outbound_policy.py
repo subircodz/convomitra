@@ -272,3 +272,25 @@ def test_same_inbound_event_cannot_be_authorized_twice(tmp_path) -> None:
 
     assert first.allowed is True
     assert second.reason is OutboundDecisionReason.MESSAGE_ALREADY_AUTHORIZED
+
+
+def test_audit_storage_failure_blocks_authorization(tmp_path) -> None:
+    guard, message_store, _, _, _ = build_guard(tmp_path)
+    message = make_message()
+    message_store.claim_message("test-provider", message.message_id)
+
+    class BrokenAuditLog:
+        def record_event(self, **_kwargs):
+            raise OSError("audit database unavailable")
+
+    guard.audit_log = BrokenAuditLog()
+    decision = guard.evaluate(
+        OutboundIntent(
+            message=message,
+            provider="test-provider",
+            recipient_id=message.sender_id,
+            sender_kind=SenderKind.PERSONAL,
+        )
+    )
+
+    assert decision.reason is OutboundDecisionReason.AUDIT_UNAVAILABLE
