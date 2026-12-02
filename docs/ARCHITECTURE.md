@@ -1,0 +1,147 @@
+# CONVOMITRA Architecture
+
+## Architectural goal
+
+Keep the application policy-driven and provider-independent. The core should decide whether an inbound event is eligible for processing. A messaging adapter should only translate provider events and perform permitted transport operations.
+
+The core must remain testable without WhatsApp, a network connection, or a language model.
+
+## High-level components
+
+```mermaid
+flowchart TD
+    Provider[Messaging Provider Adapter] --> Inbound[Inbound Event Normalizer]
+    Inbound --> Policy[Deterministic Policy Core]
+    Policy --> State[Deduplication and State]
+    State -->|Allowed event| Conversation[Conversation Engine]
+    State -->|Rejected event| Audit[Audit Log]
+    Conversation --> Guard[Outbound Policy Guard]
+    Guard -->|Allowed| Provider
+    Guard -->|Rejected| Audit
+    Config[Owner Configuration] --> Policy
+    Config --> Guard
+    Config --> Schedule[Schedule Evaluator]
+    Schedule --> Policy
+    Emergency[Emergency Stop] --> Guard
+```
+
+## Component responsibilities
+
+### Provider adapter
+
+Responsibilities:
+- Receive provider-specific events.
+- Normalize them into internal event types.
+- Send outbound messages only when explicitly instructed by the outbound policy guard.
+- Translate provider errors into internal error categories.
+
+It must not:
+- Decide which groups are allowed.
+- Decide whether message content matches business rules.
+- Generate message content.
+- Bypass cooldowns, deduplication, or emergency stop.
+
+### Inbound event normalizer
+
+Convert provider payloads into stable internal fields, where available:
+- Provider message identifier.
+- Conversation or group identifier.
+- Sender identifier.
+- Sender type and classification confidence.
+- Message text and timestamp.
+- Conversation type: group or private.
+- Provider metadata needed for reply routing.
+
+Missing or uncertain identity data must be represented explicitly. It must not be guessed.
+
+### Deterministic policy core
+
+Apply explicit rules before any AI processing:
+- Is the conversation configured?
+- Is the event inside the active schedule?
+- Does the same message contain both required group terms?
+- Is the sender an approved contact for private conversations?
+- Is the sender classification sufficiently reliable?
+- Has this event already been processed?
+- Is automation enabled?
+
+The policy core returns a structured decision and reason. It does not send messages.
+
+### Schedule evaluator
+
+Schedule configuration includes:
+- Enabled state.
+- Selected weekdays.
+- Start time.
+- End time.
+- IANA timezone identifier.
+
+Initial defaults:
+- Timezone: Asia/Kolkata.
+- Days: all seven days.
+- Start: 02:30.
+- End: 07:30.
+
+Schedule evaluation must define behavior for end-exclusive boundaries and windows that cross midnight. These details must be covered by tests before implementation is considered complete.
+
+### Conversation engine
+
+The conversation engine may use a local model, initially evaluating Ollama. It receives only the context needed for the approved conversation.
+
+It must:
+- Avoid fabricating the owner's personal facts.
+- Avoid initiating conversations.
+- Avoid unsolicited follow-ups.
+- Return a proposed reply, not send directly.
+- Allow the outbound policy guard to reject unsafe or disallowed output.
+
+### State and persistence
+
+SQLite is the proposed initial store for:
+- Owner configuration.
+- Group and contact allowlists.
+- Processed message identifiers.
+- Cooldown state.
+- Conversation context, subject to retention controls.
+- Audit events.
+
+The storage interface should not leak SQLite-specific details into the policy core.
+
+### Outbound policy guard
+
+All outbound messages must pass one central guard. It verifies:
+- Automation is enabled.
+- The event has a valid inbound trigger.
+- The recipient and conversation are allowed.
+- The message is not a duplicate.
+- Cooldown and rate limits permit sending.
+- The emergency stop is inactive.
+- The provider supports the requested operation.
+
+The guard must fail closed when required facts are missing.
+
+## Core event flow
+
+1. An adapter receives an inbound provider event.
+2. The normalizer maps it to an internal event.
+3. The policy core evaluates allowlists, schedule, content rules, sender classification, and duplicate state.
+4. Rejected events are recorded with a reason and do not reach the language model.
+5. Eligible private messages may be passed to the conversation engine.
+6. The engine returns a draft response.
+7. The outbound guard checks the proposed action.
+8. The adapter sends only after the guard permits it.
+9. The result is recorded for audit and duplicate protection.
+
+For the configured group rule, the match is deterministic and does not need an LLM.
+
+## Integration constraint
+
+The architecture does not imply that a supported WhatsApp interface exposes every desired event. In particular, access to arbitrary existing group messages must be proven for the chosen integration before the group-monitoring feature can be delivered.
+
+The official WhatsApp Business Platform, Coexistence, and unofficial linked-device approaches have different capabilities and risks. These must be assessed separately. No anti-detection or platform-evasion mechanisms are part of this design.
+
+## Initial implementation boundary
+
+The first implementation should contain only provider-independent domain types and deterministic policy functions. It should not import FastAPI, an ORM, Ollama, or WhatsApp libraries.
+
+Those dependencies can be introduced later behind interfaces when their need and integration path are established.
