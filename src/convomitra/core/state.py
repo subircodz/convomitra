@@ -48,10 +48,19 @@ class ProcessedMessageStore:
                         CHECK (status IN ('processing', 'completed')),
                     claimed_at TEXT NOT NULL,
                     completed_at TEXT,
+                    outbound_authorized_at TEXT,
                     PRIMARY KEY (provider, message_id)
                 )
                 """
             )
+            columns = {
+                row["name"]
+                for row in connection.execute("PRAGMA table_info(processed_messages)")
+            }
+            if "outbound_authorized_at" not in columns:
+                connection.execute(
+                    "ALTER TABLE processed_messages ADD COLUMN outbound_authorized_at TEXT"
+                )
             connection.commit()
         finally:
             connection.close()
@@ -82,6 +91,32 @@ class ProcessedMessageStore:
                 VALUES (?, ?, 'processing', ?)
                 """,
                 (provider, message_id, claimed_at),
+            )
+            connection.commit()
+            return cursor.rowcount == 1
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+    def authorize_outbound_once(self, provider: str, message_id: str) -> bool:
+        """Reserve the single outbound authorization for a claimed inbound event."""
+        provider = self._validate_identifier(provider, "provider")
+        message_id = self._validate_identifier(message_id, "message_id")
+        authorized_at = datetime.now(UTC).isoformat()
+        connection = self._connect()
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                """
+                UPDATE processed_messages
+                SET outbound_authorized_at = ?
+                WHERE provider = ? AND message_id = ?
+                  AND status = 'processing'
+                  AND outbound_authorized_at IS NULL
+                """,
+                (authorized_at, provider, message_id),
             )
             connection.commit()
             return cursor.rowcount == 1
