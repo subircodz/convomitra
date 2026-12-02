@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import UTC, datetime
 
 import pytest
@@ -76,3 +77,18 @@ def test_blank_required_audit_fields_are_rejected(tmp_path) -> None:
         log.record_event(
             event_type="test", decision="ignored", reason="test", sender_id=" "
         )
+
+
+def test_audit_records_cannot_be_updated_or_deleted(tmp_path) -> None:
+    database_path = tmp_path / "state.sqlite3"
+    log = AuditLog(database_path)
+    log.record_event(event_type="test", decision="allowed", reason="test")
+
+    connection = sqlite3.connect(database_path)
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            connection.execute("UPDATE audit_events SET reason = 'changed'")
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            connection.execute("DELETE FROM audit_events")
+    finally:
+        connection.close()
