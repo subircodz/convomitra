@@ -25,7 +25,7 @@ This plan distinguishes intended behavior from implemented behavior. A stage is 
 
 ### Stage 0: Repository and engineering foundation
 
-Status: In progress
+Status: Complete
 
 Deliverables:
 - Python package layout.
@@ -40,7 +40,7 @@ Acceptance criteria:
 
 ### Stage 1: Deterministic policy core
 
-Status: Not started
+Status: In progress
 
 Deliverables:
 - Message and sender domain types.
