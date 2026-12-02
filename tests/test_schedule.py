@@ -5,7 +5,6 @@ import pytest
 
 from convomitra.core.schedule import WeeklySchedule
 
-
 IST = ZoneInfo("Asia/Kolkata")
 
 
