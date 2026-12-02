@@ -59,7 +59,7 @@ Missing or uncertain identity data must be represented explicitly. It must not b
 Apply explicit rules before any AI processing:
 - Is the conversation configured?
 - Is the event inside the active schedule?
-- Does the same message contain both required group terms?
+- Does the same message contain every owner-configured group keyword or phrase?
 - Is the sender an approved contact for private conversations?
 - Is the sender classification sufficiently reliable?
 - Has this event already been processed?
@@ -132,7 +132,11 @@ The guard must fail closed when required facts are missing.
 8. The adapter sends only after the guard permits it.
 9. The result is recorded for audit and duplicate protection.
 
-For the configured group rule, the match is deterministic and does not need an LLM.
+For the configured group rule, every configured keyword or phrase must be present in the same message. Matching is case-insensitive, uses whole-word or whole-phrase boundaries, and is deterministic. The initial default entries are "Demo" and "Python", but the owner can replace them without changing code. This matching does not need an LLM.
+
+## Dashboard experience
+
+The owner dashboard will use an original CONVOMITRA brand identity and logo. Its visual direction is premium, modern, and conversational, taking broad usability inspiration from messaging applications without copying WhatsApp's logo, exact interface, iconography, or brand assets. The design should use a distinct palette, responsive layouts, accessible typography, and controls that reflect persisted application state.
 
 ## Integration constraint
 
