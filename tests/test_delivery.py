@@ -99,7 +99,8 @@ def test_unknown_delivery_requires_evidence_before_marking_not_delivered(
 
     assert store.begin_attempt(delivery.delivery_id)
     assert store.mark_unknown(delivery.delivery_id, "Timed out")
-    assert not store.confirm_not_delivered(delivery.delivery_id, " ")
+    with pytest.raises(ValueError, match="evidence"):
+        store.confirm_not_delivered(delivery.delivery_id, " ")
     assert store.confirm_not_delivered(
         delivery.delivery_id,
         "Provider lookup confirms no message was accepted",
