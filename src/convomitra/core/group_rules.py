@@ -52,8 +52,8 @@ class PolicyDecision:
 
 
 _REQUIRED_TERM_PATTERNS = (
-    re.compile(r"\\bdemo\\b", re.IGNORECASE),
-    re.compile(r"\\bpython\\b", re.IGNORECASE),
+    re.compile(r"\bdemo\b", re.IGNORECASE),
+    re.compile(r"\bpython\b", re.IGNORECASE),
 )
 
 
