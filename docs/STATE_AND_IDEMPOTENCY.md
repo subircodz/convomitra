@@ -1,0 +1,42 @@
+# Message State and Deduplication
+
+## Current implementation
+
+The first state primitive is `ProcessedMessageStore`, backed by SQLite.
+
+A message is identified by the pair:
+
+- Provider name.
+- Provider message identifier.
+
+The pair is a primary key. The same message identifier from two different providers is treated as two different events.
+
+## Claim lifecycle
+
+1. The worker calls `claim_message(provider, message_id)` before doing any side effect.
+2. SQLite starts an immediate write transaction.
+3. The worker attempts an insert with a unique provider/message key.
+4. The first worker receives `True`. Later or concurrent workers receive `False`.
+5. After its work completes, the winning worker calls `mark_completed(...)`.
+
+The store uses a separate connection per operation and SQLite WAL mode. The unique key and write transaction provide the concurrency boundary. This is not a distributed lock service and should not be shared over an unreliable network filesystem.
+
+## Crash behavior and delivery guarantees
+
+A claim is permanent in this initial version. If the process crashes after claiming but before completing its external action, the message remains in the `processing` state. It will not be automatically retried.
+
+This is intentional for the first safety-focused implementation: it prevents an automatic retry from sending a duplicate message when the application cannot know whether a provider accepted the original send.
+
+It does not provide exactly-once delivery. A local database cannot make a remote WhatsApp send and a local SQLite transaction atomic. A future retry design must account for provider idempotency keys, delivery receipts, and manual reconciliation of uncertain sends. Expiring claims without such a design could create duplicate outbound messages.
+
+## Current limitations
+
+- No automatic lease expiry or retry is implemented.
+- No outbound messaging is implemented.
+- No contact allowlist or cooldown policy is implemented yet.
+- The database file is local application state and must not be committed to Git.
+- The provider identifier must be stable and unique within that provider.
+
+## Tests
+
+The test suite covers first claim, duplicate claim, provider scoping, persistence after reopening the store, concurrent claim attempts, completion state, input validation, and database directory creation.
