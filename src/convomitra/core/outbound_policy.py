@@ -17,13 +17,11 @@ from convomitra.core.group_rules import (
     InboundMessage,
     evaluate_group_message,
 )
-from convomitra.core.state import (
-    ApprovedContactStore,
-    AuditLog,
-    CooldownStore,
-    EmergencyStopStore,
-    ProcessedMessageStore,
-)
+from convomitra.core.audit import AuditLog
+from convomitra.core.contacts import ApprovedContactStore
+from convomitra.core.cooldowns import CooldownStore
+from convomitra.core.emergency_stop import EmergencyStopStore
+from convomitra.core.state import ProcessedMessageStore
 
 
 class OutboundDecisionReason(StrEnum):
