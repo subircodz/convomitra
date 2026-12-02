@@ -103,8 +103,8 @@ class AuditLog:
         as fields, reducing the amount of personal conversation data retained.
         """
         event_type = require_non_empty_string(event_type, "event_type")
-        decision = ProcessedMessageStore._validate_identifier(decision, "decision")
-        reason = ProcessedMessageStore._validate_identifier(reason, "reason")
+        decision = require_non_empty_string(decision, "decision")
+        reason = require_non_empty_string(reason, "reason")
         provider = self._optional_identifier(provider, "provider")
         message_id = self._optional_identifier(message_id, "message_id")
         sender_id = self._optional_identifier(sender_id, "sender_id")
