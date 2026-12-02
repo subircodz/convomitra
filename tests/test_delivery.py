@@ -1,3 +1,4 @@
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -108,16 +109,35 @@ def test_unknown_delivery_requires_evidence_before_marking_not_delivered(
     assert store.get(delivery.delivery_id).status is DeliveryStatus.FAILED
 
 
-def test_process_restart_recovers_sending_as_unknown(tmp_path) -> None:
+def test_process_restart_recovers_stale_sending_as_unknown(tmp_path) -> None:
     database_path = tmp_path / "state.sqlite3"
     first_store = DeliveryStore(database_path)
     delivery = first_store.create("provider-a", "inbound-1", "contact-1")
     assert first_store.begin_attempt(delivery.delivery_id)
 
+    connection = sqlite3.connect(database_path)
+    try:
+        connection.execute(
+            "UPDATE outbound_deliveries SET updated_at = ? WHERE delivery_id = ?",
+            ("2000-01-01T00:00:00+00:00", delivery.delivery_id),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
     reopened_store = DeliveryStore(database_path)
     assert reopened_store.recover_interrupted_attempts() == 1
     assert reopened_store.get(delivery.delivery_id).status is DeliveryStatus.UNKNOWN
     assert not reopened_store.begin_attempt(delivery.delivery_id)
+
+
+def test_recovery_does_not_interrupt_a_recent_active_attempt(tmp_path) -> None:
+    store = make_store(tmp_path)
+    delivery = store.create("provider-a", "inbound-1", "contact-1")
+    assert store.begin_attempt(delivery.delivery_id)
+
+    assert store.recover_interrupted_attempts(stale_after_seconds=300) == 0
+    assert store.get(delivery.delivery_id).status is DeliveryStatus.SENDING
 
 
 def test_only_one_concurrent_worker_can_begin_attempt(tmp_path) -> None:
