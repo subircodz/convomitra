@@ -8,7 +8,7 @@
 
 CONVOMITRA is a planned self-hosted AI-powered personal communication assistant for WhatsApp. It is being designed to help a person manage selected conversations with configurable rules, contact controls, language-aware responses, and clear safeguards.
 
-> **Project status:** Early development. The repository is being initialized. The features described below are design goals, not claims that the software is already implemented or ready for production.
+> **Project status:** Early development. Provider-independent policy, state, safety, and delivery-recovery components are being implemented and tested. The WhatsApp adapter, AI conversation engine, and dashboard are not production-ready. Feature descriptions below distinguish implemented core components from planned end-to-end capabilities.
 
 ## What is CONVOMITRA?
 
@@ -136,16 +136,16 @@ Before using the software with real conversations, the owner should review appli
 
 ## Development status
 
-This project is at the planning and initial implementation stage.
+This project is in active core development. Deterministic policy, persistence, outbound authorization, and delivery-state components are being built and tested independently of any WhatsApp provider.
 
 | Area | Status |
 | --- | --- |
 | Project scope and requirements | Defined at a high level |
 | WhatsApp integration | Under investigation |
-| Group monitoring | Planned, not implemented |
-| Configurable schedule | Planned, not implemented |
-| Approved-contact assistant | Planned, not implemented |
-| Conversation context and language handling | Planned, not implemented |
+| Group monitoring end to end | Planned; deterministic matching and schedule primitives implemented |
+| Configurable schedule | Schedule evaluation implemented; persistent owner configuration and provider integration remain outstanding |
+| Approved-contact policy | Implemented in the provider-independent core; AI conversation assistant not started |
+| Conversation context and language handling | Not implemented |
 | Dashboard | Design direction documented, implementation not started |
 | Audit logging and emergency stop | Implemented in the provider-independent core and tested |
 | Outbound delivery state and conservative retry controls | Implemented in the provider-independent core and tested; not yet connected to a provider |
