@@ -37,6 +37,7 @@ class OutboundDecisionReason(StrEnum):
     CONTACT_POLICY_REJECTED = "contact_policy_rejected"
     SENDER_NOT_PERSONAL = "sender_not_personal"
     MESSAGE_NOT_CLAIMED = "message_not_claimed"
+    MESSAGE_ALREADY_AUTHORIZED = "message_already_authorized"
     COOLDOWN_ACTIVE = "cooldown_active"
     STATE_UNAVAILABLE = "state_unavailable"
     AUDIT_UNAVAILABLE = "audit_unavailable"
@@ -247,6 +248,23 @@ class OutboundPolicyGuard:
             return self._record(
                 intent,
                 OutboundDecision(False, OutboundDecisionReason.COOLDOWN_ACTIVE),
+            )
+
+        try:
+            authorized = self.message_store.authorize_outbound_once(
+                intent.provider, message.message_id
+            )
+        except Exception:
+            return self._record(
+                intent,
+                OutboundDecision(False, OutboundDecisionReason.STATE_UNAVAILABLE),
+            )
+        if not authorized:
+            return self._record(
+                intent,
+                OutboundDecision(
+                    False, OutboundDecisionReason.MESSAGE_ALREADY_AUTHORIZED
+                ),
             )
 
         return self._record(intent, OutboundDecision(True, OutboundDecisionReason.ALLOWED))
