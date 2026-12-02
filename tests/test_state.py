@@ -1,3 +1,4 @@
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -89,3 +90,29 @@ def test_outbound_authorization_requires_an_uncompleted_claim(tmp_path) -> None:
     store.claim_message("test-provider", "message-1")
     assert store.mark_completed("test-provider", "message-1") is True
     assert store.authorize_outbound_once("test-provider", "message-1") is False
+
+
+def test_existing_message_table_is_migrated_for_outbound_authorization(tmp_path) -> None:
+    database_path = tmp_path / "legacy.sqlite3"
+    connection = sqlite3.connect(database_path)
+    try:
+        connection.execute(
+            """
+            CREATE TABLE processed_messages (
+                provider TEXT NOT NULL,
+                message_id TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'processing',
+                claimed_at TEXT NOT NULL,
+                completed_at TEXT,
+                PRIMARY KEY (provider, message_id)
+            )
+            """
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    store = ProcessedMessageStore(database_path)
+    assert store.claim_message("test-provider", "new-message") is True
+    assert store.authorize_outbound_once("test-provider", "new-message") is True
+    assert store.authorize_outbound_once("test-provider", "new-message") is False
