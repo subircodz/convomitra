@@ -67,12 +67,6 @@ class PolicyDecision:
     reason: DecisionReason
 
 
-_REQUIRED_TERM_PATTERNS = (
-    re.compile(r"\bdemo\b", re.IGNORECASE),
-    re.compile(r"\bpython\b", re.IGNORECASE),
-)
-
-
 def contains_required_terms(
     message_text: str,
     required_keywords: tuple[str, ...] = ("Demo", "Python"),
@@ -87,14 +81,15 @@ def contains_required_terms(
         if not isinstance(keyword, str) or not keyword.strip():
             return False
         words = keyword.strip().split()
-        phrase_pattern = r"\\s+".join(re.escape(word) for word in words)
+        phrase_pattern = r"\s+".join(re.escape(word) for word in words)
         pattern = re.compile(
-            rf"(?<!\\w){phrase_pattern}(?!\\w)",
+            rf"(?<!\w){phrase_pattern}(?!\w)",
             re.IGNORECASE,
         )
         if pattern.search(message_text) is None:
             return False
     return True
+
 
 def evaluate_group_message(
     message: InboundMessage,
@@ -109,6 +104,6 @@ def evaluate_group_message(
         return PolicyDecision(False, DecisionReason.GROUP_NOT_CONFIGURED)
     if not config.schedule.is_active(message.received_at):
         return PolicyDecision(False, DecisionReason.OUTSIDE_SCHEDULE)
-    if not contains_required_terms(message.text):
-        return PolicyDecision(False, DecisionReason.REQUIRED_TERMS_NOT_FOUND)
+    if not contains_required_terms(message.text, config.required_keywords):
+        return PolicyDecision(False, DecisionReason.REQUIRED_KEYWORDS_NOT_FOUND)
     return PolicyDecision(True, DecisionReason.ALLOWED)
