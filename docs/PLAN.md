@@ -68,7 +68,8 @@ Progress:
 - SQLite-backed approved-contact storage and fail-closed private-contact policy implemented and tested.
 - Persistent per-contact and per-rule cooldown reservations implemented and tested.
 - Metadata-only append audit log implemented and tested.
-- Central outbound authorization and emergency stop remain outstanding.
+- Persistent global emergency stop implemented and tested, defaulting to active.
+- Central outbound authorization remains outstanding.
 
 Deliverables:
 - Persistent message identity and processing state.
@@ -77,7 +78,7 @@ Deliverables:
 - Atomic per-contact and per-rule cooldown controls.
 - Outbound reply authorization policy.
 - Metadata-only audit events.
-- Global emergency stop.
+- Global emergency stop, active by default and fail-closed if its state row is missing.
 
 Acceptance criteria:
 - Reprocessing the same message cannot send a second reply.
