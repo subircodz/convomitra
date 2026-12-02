@@ -84,16 +84,26 @@ Initial defaults:
 
 Schedule evaluation must define behavior for end-exclusive boundaries and windows that cross midnight. These details must be covered by tests before implementation is considered complete.
 
+### Contact communication profiles
+
+A provider-independent profile is stored per contact. It contains relationship, preferred tone, language preference, humour and teasing permissions, reaction permission, autonomy mode, and bounded owner instructions. Profile storage is separate from the approved-contact allowlist: a profile never grants permission to process a sender.
+
+Relationship defaults are deliberately distinct. Elders default to respectful language, managers to professional language, colleagues to friendly language, and close friends may use playful language. Unclassified contacts default to respectful, non-playful, conservative behavior. Owner-configured profiles can refine these defaults.
+
 ### Conversation engine
+
+Before response generation, the engine must load the contact profile and relevant chronological conversation history. The context model is bounded and must end with the latest inbound message from that contact. A context for another contact, an out-of-order history, or a history ending with an owner message is invalid.
 
 The conversation engine may use a local model, initially evaluating Ollama. It receives only the context needed for the approved conversation.
 
 It must:
+- Apply the contact's profile before generating any response.
 - Avoid fabricating the owner's personal facts.
 - Avoid initiating conversations.
 - Avoid unsolicited follow-ups.
-- Return a proposed reply, not send directly.
+- Return a proposed reply, reaction, no-response, or human-review decision, not send directly.
 - Allow the outbound policy guard to reject unsafe or disallowed output.
+- Never apply playful style across contacts merely because it appears in another contact's communication examples.
 
 ### State and persistence
 

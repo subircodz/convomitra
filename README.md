@@ -63,8 +63,11 @@ The dashboard is a design requirement, not an implemented feature yet.
 
 - Respond only to incoming private messages from contacts approved by the owner.
 - Use conversation history where available and appropriate.
-- Support English, Hinglish, and Romanised Bengali.
-- Adapt wording and tone to the conversation without pretending to be a human.
+- Support English, Hinglish, Romanised Bengali, Assamese script, and Romanised Assamese as contact language preferences.
+- Maintain a separate communication profile for each approved contact, including relationship, tone, humour, teasing, reactions, language, and autonomy.
+- Read a bounded, chronological conversation history before preparing a response.
+- Use respectful defaults for elders, professional defaults for managers, and playful defaults only for close friends when configured.
+- Fall back to conservative, respectful behavior when a contact has no profile.
 - Maintain context across a natural back-and-forth exchange.
 - Ignore unknown contacts and messages identified as spam or unsolicited promotions.
 - Avoid initiating conversations or sending follow-up messages when the other person has stopped replying.
@@ -145,7 +148,8 @@ This project is in active core development. Deterministic policy, persistence, o
 | Group monitoring end to end | Planned; deterministic matching and schedule primitives implemented |
 | Configurable schedule | Schedule evaluation implemented; persistent owner configuration and provider integration remain outstanding |
 | Approved-contact policy | Implemented in the provider-independent core; AI conversation assistant not started |
-| Conversation context and language handling | Not implemented |
+| Contact communication profiles and bounded context models | Implemented and tested; not yet connected to a language model or message store |
+| Language generation and automatic language detection | Not implemented |
 | Dashboard | Design direction documented, implementation not started |
 | Audit logging and emergency stop | Implemented in the provider-independent core and tested |
 | Outbound delivery state and conservative retry controls | Implemented in the provider-independent core and tested; not yet connected to a provider |
@@ -195,7 +199,7 @@ No. The intended personal assistant responds to incoming messages. It is not des
 
 ### Which languages will CONVOMITRA support?
 
-The initial language goals are English, Hinglish, and Romanised Bengali. Actual language handling will depend on the selected model and implementation.
+The planned language preferences are English, Hinglish, Romanised Bengali, Assamese script, and Romanised Assamese, with an Auto option. The current contact-profile model can store these preferences, but language detection, code-switching, and model-generated replies are not implemented yet.
 
 ### Is CONVOMITRA safe from WhatsApp bans?
 

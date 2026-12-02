@@ -103,17 +103,30 @@ Acceptance criteria:
 
 ### Stage 3: Personal conversation engine
 
-Status: Not started
+Status: In progress
+
+Progress:
+- Per-contact communication profiles implemented with relationship, tone, language preference, humour, teasing, reactions, autonomy, and bounded owner instructions.
+- Relationship defaults distinguish elders, managers, colleagues, friends, close friends, family, and unclassified contacts.
+- Missing profiles default to respectful, non-playful, conservative behavior.
+- Bounded chronological conversation-context models implemented. Context must end with an inbound message from the relevant contact.
+- Profile persistence is separate from contact approval. Saving a profile never approves a sender.
 
 Deliverables:
-- Conversation context interface.
-- Language and tone adaptation for English, Hinglish, and Romanised Bengali.
+- Conversation context interface that reads relevant history before response generation.
+- Language and tone adaptation for English, Hinglish, Romanised Bengali, Assamese script, and Romanised Assamese, with an Auto preference.
 - Local model adapter, initially evaluating Ollama.
 - Grounding rules that prevent fabricated personal facts.
-- Conservative handling of uncertain intent.
+- Conservative handling of uncertain intent and sensitive exchanges.
+- Separate decisions for text reply, reaction, no response, and human review.
 
 Acceptance criteria:
 - The assistant only responds to approved inbound private messages, using the Stage 2 contact policy.
+- The relevant conversation history is loaded before response generation and ends with the latest inbound message.
+- Contact-specific relationship and tone settings are applied before generation.
+- Elders and managers receive respectful or professional defaults, without automatic teasing.
+- An unconfigured contact receives conservative, respectful defaults.
+- A saved communication profile does not grant contact approval.
 - It does not initiate or schedule follow-up messages.
 - It does not invent personal details.
 - Unknown, promotional, and spam messages are skipped.
