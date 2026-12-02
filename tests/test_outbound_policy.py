@@ -16,13 +16,11 @@ from convomitra.core.outbound_policy import (
     OutboundPolicyGuard,
 )
 from convomitra.core.schedule import WeeklySchedule
-from convomitra.core.state import (
-    ApprovedContactStore,
-    AuditLog,
-    CooldownStore,
-    EmergencyStopStore,
-    ProcessedMessageStore,
-)
+from convomitra.core.audit import AuditLog
+from convomitra.core.contacts import ApprovedContactStore
+from convomitra.core.cooldowns import CooldownStore
+from convomitra.core.emergency_stop import EmergencyStopStore
+from convomitra.core.state import ProcessedMessageStore
 
 
 def build_guard(tmp_path, *, enabled=True, contact_cooldown=60, rule_cooldown=120):
