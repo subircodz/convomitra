@@ -96,7 +96,7 @@ def test_message_without_both_terms_is_rejected() -> None:
     )
     decision = evaluate_group_message(make_message("Demo available"), config)
     assert not decision.allowed
-    assert decision.reason is DecisionReason.REQUIRED_TERMS_NOT_FOUND
+    assert decision.reason is DecisionReason.REQUIRED_KEYWORDS_NOT_FOUND
 
 
 def test_configured_keywords_can_be_changed_without_code_changes() -> None:
