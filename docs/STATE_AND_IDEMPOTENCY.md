@@ -66,3 +66,10 @@ The first acquisition is allowed. A repeated acquisition is blocked until the co
 The caller should acquire a cooldown immediately before attempting an outbound action. A failed send still consumes the cooldown in this conservative first version. This can delay a later retry, but avoids a rapid retry loop when provider delivery is uncertain. The store accepts an injected timezone-aware timestamp for deterministic tests and persists timestamps in UTC.
 
 Cooldown reservation is not an outbound authorization guard by itself. The future central guard must check contact eligibility, trigger validity, duplicate state, cooldowns, automation state, and emergency stop together before the provider adapter can send.
+
+
+## Metadata audit log
+
+The `AuditLog` appends policy and processing metadata to SQLite. Each event records its type, decision, reason, timestamp, and optional provider/message/sender/conversation identifiers. The API intentionally has no message-text or generated-reply field, so ordinary audit calls cannot store conversation contents accidentally.
+
+Events are returned newest first with a bounded result limit. Timestamps must be timezone-aware and are normalized to UTC. This first version does not implement retention, export, encryption at rest, or a dashboard. Sender and conversation identifiers can still be personal data, so the database file must be protected and retention requirements must be decided before production use.
