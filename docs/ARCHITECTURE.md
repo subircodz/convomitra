@@ -124,7 +124,7 @@ Retry rules:
 - An `unknown` result must not be blindly retried.
 - An `unknown` result may be retried only if the provider explicitly guarantees idempotency and the original stored key is reused.
 - A provider lookup may reconcile `unknown` to `sent` or, with evidence of non-acceptance, to `failed`.
-- A process restart converts abandoned `sending` attempts to `unknown`.
+- Recovery converts only stale `sending` attempts to `unknown` after a grace period (currently 300 seconds by default), so a second live process does not interrupt an active send.
 
 This state machine reduces duplicate risk but cannot guarantee exactly-once delivery by itself. That guarantee depends on provider semantics and must be verified in the provider adapter.
 
