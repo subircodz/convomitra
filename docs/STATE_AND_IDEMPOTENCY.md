@@ -33,10 +33,25 @@ It does not provide exactly-once delivery. A local database cannot make a remote
 
 - No automatic lease expiry or retry is implemented.
 - No outbound messaging is implemented.
-- No contact allowlist or cooldown policy is implemented yet.
+- The SQLite-backed approved-contact allowlist is implemented. Cooldown policy is not implemented yet.
 - The database file is local application state and must not be committed to Git.
 - The provider identifier must be stable and unique within that provider.
 
 ## Tests
 
 The test suite covers first claim, duplicate claim, provider scoping, persistence after reopening the store, concurrent claim attempts, completion state, input validation, and database directory creation.
+
+
+## Approved private contacts
+
+The `ApprovedContactStore` stores explicitly approved sender identifiers in the same SQLite database. A contact is not approved unless the owner calls `approve(sender_id)`. Revocation disables the record instead of deleting it, and approval can be restored later.
+
+The separate `evaluate_private_contact` policy permits a message only when all of these are true:
+
+- The event is a private message.
+- The sender is positively classified as personal.
+- The sender identifier is currently approved.
+
+Business accounts are rejected. Missing, uncertain, or invalid sender classification is rejected. The provider adapter is responsible for mapping absent or uncertain metadata to `SenderKind.UNKNOWN`; this policy does not attempt to infer account type from message text.
+
+This is a provider-independent policy and storage layer. It does not yet connect to a WhatsApp contact list or send messages.
