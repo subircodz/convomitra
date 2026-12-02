@@ -39,6 +39,10 @@ def evaluate_private_contact(
     """
     if not is_private_message:
         return ContactDecision(False, ContactDecisionReason.NOT_PRIVATE_MESSAGE)
+    if not isinstance(sender_kind, SenderKind):
+        return ContactDecision(
+            False, ContactDecisionReason.SENDER_CLASSIFICATION_UNKNOWN
+        )
     if sender_kind is SenderKind.BUSINESS:
         return ContactDecision(False, ContactDecisionReason.BUSINESS_ACCOUNT)
     if sender_kind is SenderKind.UNKNOWN:
