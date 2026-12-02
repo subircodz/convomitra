@@ -1,0 +1,225 @@
+"""Central authorization checks for proposed outbound replies."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+
+from convomitra.core.contact_policy import ContactDecision, ContactDecisionReason, SenderKind
+from convomitra.core.group_rules import (
+    ConversationType,
+    InboundMessage,
+    PolicyDecision,
+    DecisionReason,
+)
+from convomitra.core.state import (
+    ApprovedContactStore,
+    AuditLog,
+    CooldownStore,
+    EmergencyStopStore,
+    ProcessedMessageStore,
+)
+
+
+class OutboundDecisionReason(StrEnum):
+    ALLOWED = "allowed"
+    AUTOMATION_DISABLED = "automation_disabled"
+    EMERGENCY_STOP_ACTIVE = "emergency_stop_active"
+    INVALID_TRIGGER = "invalid_trigger"
+    RECIPIENT_MISMATCH = "recipient_mismatch"
+    GROUP_POLICY_REJECTED = "group_policy_rejected"
+    CONTACT_POLICY_REJECTED = "contact_policy_rejected"
+    SENDER_NOT_PERSONAL = "sender_not_personal"
+    MESSAGE_NOT_CLAIMED = "message_not_claimed"
+    COOLDOWN_ACTIVE = "cooldown_active"
+    STATE_UNAVAILABLE = "state_unavailable"
+    AUDIT_UNAVAILABLE = "audit_unavailable"
+
+
+@dataclass(frozen=True, slots=True)
+class OutboundDecision:
+    allowed: bool
+    reason: OutboundDecisionReason
+
+
+@dataclass(frozen=True, slots=True)
+class OutboundAuthorizationConfig:
+    """Owner-controlled settings for the central outbound authorization guard."""
+
+    enabled: bool = False
+    contact_cooldown_seconds: int | float = 0
+    rule_cooldown_seconds: int | float = 0
+
+    def __post_init__(self) -> None:
+        for field_name, duration in (
+            ("contact_cooldown_seconds", self.contact_cooldown_seconds),
+            ("rule_cooldown_seconds", self.rule_cooldown_seconds),
+        ):
+            if (
+                isinstance(duration, bool)
+                or not isinstance(duration, (int, float))
+                or not math.isfinite(duration)
+                or duration < 0
+            ):
+                raise ValueError(f"{field_name} must be a non-negative finite number.")
+
+
+@dataclass(frozen=True, slots=True)
+class OutboundIntent:
+    """A proposed reply tied to one normalized inbound event."""
+
+    message: InboundMessage
+    provider: str
+    recipient_id: str
+    group_decision: PolicyDecision | None = None
+    contact_decision: ContactDecision | None = None
+    sender_kind: SenderKind | None = None
+
+
+class OutboundPolicyGuard:
+    """The single policy gate an adapter must consult before sending.
+
+    This class authorizes a proposed reply but does not send it. The provider
+    adapter must not expose a separate send path that bypasses this guard.
+    """
+
+    _GROUP_RULE_ID = "configured_demo_python_group_rule"
+    _PRIVATE_RULE_ID = "approved_private_contact_reply"
+
+    def __init__(
+        self,
+        *,
+        config: OutboundAuthorizationConfig,
+        message_store: ProcessedMessageStore,
+        contact_store: ApprovedContactStore,
+        cooldown_store: CooldownStore,
+        emergency_stop: EmergencyStopStore,
+        audit_log: AuditLog,
+    ) -> None:
+        self.config = config
+        self.message_store = message_store
+        self.contact_store = contact_store
+        self.cooldown_store = cooldown_store
+        self.emergency_stop = emergency_stop
+        self.audit_log = audit_log
+
+    def _record(
+        self,
+        intent: OutboundIntent,
+        decision: OutboundDecision,
+    ) -> OutboundDecision:
+        try:
+            self.audit_log.record_event(
+                event_type="outbound_authorization",
+                decision="allowed" if decision.allowed else "blocked",
+                reason=decision.reason.value,
+                occurred_at=datetime.now().astimezone(),
+                provider=intent.provider,
+                message_id=intent.message.message_id,
+                sender_id=intent.message.sender_id,
+                conversation_id=intent.message.conversation_id,
+            )
+        except Exception:
+            return OutboundDecision(False, OutboundDecisionReason.AUDIT_UNAVAILABLE)
+        return decision
+
+    def evaluate(self, intent: OutboundIntent) -> OutboundDecision:
+        """Authorize a reply only when every required policy check succeeds."""
+        if not self.config.enabled:
+            return self._record(
+                intent,
+                OutboundDecision(False, OutboundDecisionReason.AUTOMATION_DISABLED),
+            )
+
+        try:
+            if self.emergency_stop.is_active():
+                return self._record(
+                    intent,
+                    OutboundDecision(False, OutboundDecisionReason.EMERGENCY_STOP_ACTIVE),
+                )
+        except Exception:
+            return self._record(
+                intent,
+                OutboundDecision(False, OutboundDecisionReason.EMERGENCY_STOP_ACTIVE),
+            )
+
+        message = intent.message
+        if (
+            not isinstance(intent.provider, str)
+            or not intent.provider.strip()
+            or not isinstance(intent.recipient_id, str)
+            or not intent.recipient_id.strip()
+            or not message.message_id.strip()
+            or not message.sender_id.strip()
+        ):
+            return self._record(
+                intent,
+                OutboundDecision(False, OutboundDecisionReason.INVALID_TRIGGER),
+            )
+
+        if intent.recipient_id != message.sender_id:
+            return self._record(
+                intent,
+                OutboundDecision(False, OutboundDecisionReason.RECIPIENT_MISMATCH),
+            )
+
+        if message.conversation_type is ConversationType.GROUP:
+            if (
+                intent.group_decision is None
+                or not intent.group_decision.allowed
+                or intent.group_decision.reason is not DecisionReason.ALLOWED
+            ):
+                return self._record(
+                    intent,
+                    OutboundDecision(False, OutboundDecisionReason.GROUP_POLICY_REJECTED),
+                )
+            if intent.sender_kind is not SenderKind.PERSONAL:
+                return self._record(
+                    intent,
+                    OutboundDecision(False, OutboundDecisionReason.SENDER_NOT_PERSONAL),
+                )
+            rule_id = self._GROUP_RULE_ID
+        elif message.conversation_type is ConversationType.PRIVATE:
+            if (
+                intent.contact_decision is None
+                or not intent.contact_decision.allowed
+                or intent.contact_decision.reason is not ContactDecisionReason.ALLOWED
+            ):
+                return self._record(
+                    intent,
+                    OutboundDecision(False, OutboundDecisionReason.CONTACT_POLICY_REJECTED),
+                )
+            rule_id = self._PRIVATE_RULE_ID
+        else:
+            return self._record(
+                intent,
+                OutboundDecision(False, OutboundDecisionReason.INVALID_TRIGGER),
+            )
+
+        try:
+            if self.message_store.get_status(intent.provider, message.message_id) != "processing":
+                return self._record(
+                    intent,
+                    OutboundDecision(False, OutboundDecisionReason.MESSAGE_NOT_CLAIMED),
+                )
+            acquired = self.cooldown_store.try_acquire_many(
+                (
+                    ("contact", message.sender_id, self.config.contact_cooldown_seconds),
+                    ("rule", rule_id, self.config.rule_cooldown_seconds),
+                )
+            )
+        except Exception:
+            return self._record(
+                intent,
+                OutboundDecision(False, OutboundDecisionReason.STATE_UNAVAILABLE),
+            )
+
+        if not acquired:
+            return self._record(
+                intent,
+                OutboundDecision(False, OutboundDecisionReason.COOLDOWN_ACTIVE),
+            )
+
+        return self._record(intent, OutboundDecision(True, OutboundDecisionReason.ALLOWED))
