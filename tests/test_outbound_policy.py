@@ -254,3 +254,23 @@ def test_second_reply_is_blocked_by_contact_cooldown(tmp_path) -> None:
 def test_invalid_cooldown_configuration_is_rejected() -> None:
     with pytest.raises(ValueError, match="contact_cooldown_seconds"):
         OutboundAuthorizationConfig(contact_cooldown_seconds=float("nan"))
+
+
+def test_same_inbound_event_cannot_be_authorized_twice(tmp_path) -> None:
+    guard, message_store, _, _, _ = build_guard(
+        tmp_path, contact_cooldown=0, rule_cooldown=0
+    )
+    message = make_message()
+    message_store.claim_message("test-provider", message.message_id)
+    intent = OutboundIntent(
+        message=message,
+        provider="test-provider",
+        recipient_id=message.sender_id,
+        sender_kind=SenderKind.PERSONAL,
+    )
+
+    first = guard.evaluate(intent)
+    second = guard.evaluate(intent)
+
+    assert first.allowed is True
+    assert second.reason is OutboundDecisionReason.MESSAGE_ALREADY_AUTHORIZED
