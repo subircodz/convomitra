@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
 
@@ -249,19 +249,35 @@ class DeliveryStore:
             error=evidence,
         )
 
-    def recover_interrupted_attempts(self) -> int:
-        """Move abandoned SENDING records to UNKNOWN after process restart."""
-        now = datetime.now(UTC).isoformat()
+    def recover_interrupted_attempts(
+        self,
+        *,
+        stale_after_seconds: int = 300,
+    ) -> int:
+        """Move only stale SENDING records to UNKNOWN.
+
+        The grace period prevents one live application instance from treating
+        another worker's currently active send as abandoned during startup.
+        """
+        if (
+            isinstance(stale_after_seconds, bool)
+            or not isinstance(stale_after_seconds, int)
+            or stale_after_seconds < 1
+        ):
+            raise ValueError("stale_after_seconds must be a positive integer.")
+
+        now = datetime.now(UTC)
+        cutoff = (now - timedelta(seconds=stale_after_seconds)).isoformat()
         connection = self._connect()
         try:
             cursor = connection.execute(
                 """
                 UPDATE outbound_deliveries
                 SET status = 'unknown', updated_at = ?,
-                    last_error = 'Process stopped before delivery outcome was recorded.'
-                WHERE status = 'sending'
+                    last_error = 'Send attempt became stale before its outcome was recorded.'
+                WHERE status = 'sending' AND updated_at <= ?
                 """,
-                (now,),
+                (now.isoformat(), cutoff),
             )
             connection.commit()
             return cursor.rowcount
