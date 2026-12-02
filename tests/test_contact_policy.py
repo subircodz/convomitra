@@ -56,3 +56,13 @@ def test_private_contact_policy(
     )
     assert decision.reason is expected
     assert decision.allowed is (expected is ContactDecisionReason.ALLOWED)
+
+
+def test_invalid_sender_classification_fails_closed() -> None:
+    decision = evaluate_private_contact(
+        is_private_message=True,
+        sender_kind="personal",  # type: ignore[arg-type]
+        is_approved=True,
+    )
+    assert decision.allowed is False
+    assert decision.reason is ContactDecisionReason.SENDER_CLASSIFICATION_UNKNOWN
