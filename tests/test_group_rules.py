@@ -11,7 +11,6 @@ from convomitra.core.group_rules import (
 )
 from convomitra.core.schedule import WeeklySchedule
 
-
 IST = ZoneInfo("Asia/Kolkata")
 
 
