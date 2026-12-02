@@ -72,7 +72,11 @@ Progress:
 - Metadata-only append audit log implemented and tested.
 - Persistent global emergency stop implemented and tested, defaulting to active.
 - Central outbound authorization guard implemented and tested. It re-evaluates the group/contact policy, checks claimed inbound state, atomically reserves cooldowns and one outbound authorization, and records the decision.
-- Provider integration, delivery reconciliation, and safe retry semantics remain outstanding.
+- Persistent outbound delivery state machine implemented and tested: prepared, sending, sent, failed, and unknown.
+- A delivery is uniquely associated with its provider and inbound message, with a stable idempotency key.
+- Ambiguous outcomes and interrupted send attempts are recovered as unknown and are not retried blindly.
+- Definite provider rejection can be retried; unknown outcomes can be retried only when provider-side idempotency is explicitly supported and the original key is reused.
+- Provider integration, provider-specific reconciliation, and wiring the delivery state machine into the actual send path remain outstanding.
 
 Deliverables:
 - Persistent message identity and processing state.
@@ -81,6 +85,7 @@ Deliverables:
 - Atomic per-contact and per-rule cooldown controls.
 - Central outbound reply authorization policy.
 - One-time outbound authorization reservation per inbound event.
+- Persistent outbound delivery records and conservative retry state machine.
 - Metadata-only audit events.
 - Global emergency stop, active by default and fail-closed if its state row is missing.
 
@@ -90,7 +95,11 @@ Acceptance criteria:
 - Business accounts and uncertain sender classifications are rejected.
 - A stopped system cannot send outbound messages.
 - Every send decision has a recorded reason.
-- Failed sends can be retried safely without duplicate delivery where the provider supports idempotency.
+- A definite provider rejection can be retried after recording non-delivery.
+- An ambiguous timeout or interrupted send is marked unknown and is never blindly retried.
+- An unknown delivery may be retried only when provider idempotency is explicitly supported, using the same stored key.
+- A provider-confirmed delivery can be reconciled from unknown to sent.
+- The system does not claim exactly-once delivery without provider guarantees.
 
 ### Stage 3: Personal conversation engine
 
