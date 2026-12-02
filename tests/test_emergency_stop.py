@@ -37,7 +37,7 @@ def test_stop_can_be_activated_again(tmp_path) -> None:
 
 def test_missing_control_row_fails_closed(tmp_path) -> None:
     database_path = tmp_path / "state.sqlite3"
-    EmergencyStopStore(database_path)
+    store = EmergencyStopStore(database_path)
     connection = sqlite3.connect(database_path)
     try:
         connection.execute("DELETE FROM system_controls")
@@ -45,7 +45,6 @@ def test_missing_control_row_fails_closed(tmp_path) -> None:
     finally:
         connection.close()
 
-    store = EmergencyStopStore(database_path)
     state = store.get_state()
     assert state.active is True
     assert state.reason == "state_missing_fail_closed"
