@@ -65,11 +65,13 @@ Status: In progress
 Progress:
 - SQLite-backed inbound message claims implemented and tested.
 - Duplicate claims are rejected across repeated calls, store recreation, and concurrent workers.
-- Contact allowlists, cooldowns, audit events, and emergency stop remain outstanding.
+- SQLite-backed approved-contact storage and fail-closed private-contact policy implemented and tested.
+- Cooldowns, audit events, outbound authorization, and emergency stop remain outstanding.
 
 Deliverables:
 - Persistent message identity and processing state.
 - Duplicate-message protection.
+- Persistent approved-contact allowlist and private-contact eligibility policy.
 - Per-contact and per-rule cooldown controls.
 - Outbound reply authorization policy.
 - Audit events.
@@ -77,6 +79,8 @@ Deliverables:
 
 Acceptance criteria:
 - Reprocessing the same message cannot send a second reply.
+- Only explicitly approved personal contacts can pass private-message eligibility checks.
+- Business accounts and uncertain sender classifications are rejected.
 - A stopped system cannot send outbound messages.
 - Every send decision has a recorded reason.
 - Failed sends can be retried safely without duplicate delivery where the provider supports idempotency.
@@ -86,7 +90,6 @@ Acceptance criteria:
 Status: Not started
 
 Deliverables:
-- Approved-contact policy.
 - Conversation context interface.
 - Language and tone adaptation for English, Hinglish, and Romanised Bengali.
 - Local model adapter, initially evaluating Ollama.
@@ -94,7 +97,7 @@ Deliverables:
 - Conservative handling of uncertain intent.
 
 Acceptance criteria:
-- The assistant only responds to approved inbound private messages.
+- The assistant only responds to approved inbound private messages, using the Stage 2 contact policy.
 - It does not initiate or schedule follow-up messages.
 - It does not invent personal details.
 - Unknown, promotional, and spam messages are skipped.
