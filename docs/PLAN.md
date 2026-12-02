@@ -60,7 +60,12 @@ Acceptance criteria:
 
 ### Stage 2: State, deduplication, and response controls
 
-Status: Not started
+Status: In progress
+
+Progress:
+- SQLite-backed inbound message claims implemented and tested.
+- Duplicate claims are rejected across repeated calls, store recreation, and concurrent workers.
+- Contact allowlists, cooldowns, audit events, and emergency stop remain outstanding.
 
 Deliverables:
 - Persistent message identity and processing state.
