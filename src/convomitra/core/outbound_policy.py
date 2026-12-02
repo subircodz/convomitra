@@ -7,12 +7,16 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from convomitra.core.contact_policy import ContactDecision, ContactDecisionReason, SenderKind
+from convomitra.core.contact_policy import (
+    ContactDecisionReason,
+    SenderKind,
+    evaluate_private_contact,
+)
 from convomitra.core.group_rules import (
     ConversationType,
+    GroupMonitorConfig,
     InboundMessage,
-    PolicyDecision,
-    DecisionReason,
+    evaluate_group_message,
 )
 from convomitra.core.state import (
     ApprovedContactStore,
@@ -73,8 +77,6 @@ class OutboundIntent:
     message: InboundMessage
     provider: str
     recipient_id: str
-    group_decision: PolicyDecision | None = None
-    contact_decision: ContactDecision | None = None
     sender_kind: SenderKind | None = None
 
 
@@ -92,6 +94,7 @@ class OutboundPolicyGuard:
         self,
         *,
         config: OutboundAuthorizationConfig,
+        group_config: GroupMonitorConfig,
         message_store: ProcessedMessageStore,
         contact_store: ApprovedContactStore,
         cooldown_store: CooldownStore,
@@ -99,6 +102,7 @@ class OutboundPolicyGuard:
         audit_log: AuditLog,
     ) -> None:
         self.config = config
+        self.group_config = group_config
         self.message_store = message_store
         self.contact_store = contact_store
         self.cooldown_store = cooldown_store
@@ -151,8 +155,12 @@ class OutboundPolicyGuard:
             or not intent.provider.strip()
             or not isinstance(intent.recipient_id, str)
             or not intent.recipient_id.strip()
+            or not isinstance(message.message_id, str)
             or not message.message_id.strip()
+            or not isinstance(message.sender_id, str)
             or not message.sender_id.strip()
+            or not isinstance(message.conversation_id, str)
+            or not message.conversation_id.strip()
         ):
             return self._record(
                 intent,
@@ -166,11 +174,8 @@ class OutboundPolicyGuard:
             )
 
         if message.conversation_type is ConversationType.GROUP:
-            if (
-                intent.group_decision is None
-                or not intent.group_decision.allowed
-                or intent.group_decision.reason is not DecisionReason.ALLOWED
-            ):
+            group_decision = evaluate_group_message(message, self.group_config)
+            if not group_decision.allowed:
                 return self._record(
                     intent,
                     OutboundDecision(False, OutboundDecisionReason.GROUP_POLICY_REJECTED),
@@ -182,11 +187,19 @@ class OutboundPolicyGuard:
                 )
             rule_id = self._GROUP_RULE_ID
         elif message.conversation_type is ConversationType.PRIVATE:
-            if (
-                intent.contact_decision is None
-                or not intent.contact_decision.allowed
-                or intent.contact_decision.reason is not ContactDecisionReason.ALLOWED
-            ):
+            try:
+                is_approved = self.contact_store.is_approved(message.sender_id)
+            except Exception:
+                return self._record(
+                    intent,
+                    OutboundDecision(False, OutboundDecisionReason.STATE_UNAVAILABLE),
+                )
+            contact_decision = evaluate_private_contact(
+                is_private_message=True,
+                sender_kind=intent.sender_kind,
+                is_approved=is_approved,
+            )
+            if not contact_decision.allowed:
                 return self._record(
                     intent,
                     OutboundDecision(False, OutboundDecisionReason.CONTACT_POLICY_REJECTED),
