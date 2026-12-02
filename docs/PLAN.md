@@ -9,7 +9,7 @@ This plan distinguishes intended behavior from implemented behavior. A stage is 
 ## Non-negotiable product rules
 
 1. Monitor only groups explicitly configured by the owner.
-2. The group rule matches only when both "Demo" and "Python" occur in the same message, without case sensitivity.
+2. Group matching uses owner-configured keywords or phrases. Every configured entry must occur in the same message, without case sensitivity. The initial defaults are "Demo" AND "Python".
 3. Group monitoring has individually configurable days, start time, end time, timezone, and an enable or disable control.
 4. The initial schedule defaults to every day from 02:30 to 07:30 in Asia/Kolkata.
 5. A matching group message may trigger one relevant private reply to its sender. No unrelated promotional content.
@@ -45,13 +45,15 @@ Status: In progress
 Deliverables:
 - Message and sender domain types.
 - Configurable group allowlist.
-- Case-insensitive same-message Demo plus Python matcher.
+- Case-insensitive same-message matcher for configurable keywords and phrases, defaulting to Demo plus Python.
 - Configurable weekly schedule and timezone handling.
 - Explicit decision results such as accept, ignore, and reason.
 - Unit tests for boundaries and edge cases.
 
 Acceptance criteria:
-- Messages containing only one required term do not match.
+- Messages containing only some configured keywords do not match.
+- Keyword phrases such as "Gen AI" match as phrases and do not match partial words.
+- The owner can change the configured keywords without changing application code.
 - Terms split across separate messages do not match.
 - Matching is case-insensitive.
 - Unconfigured groups are always ignored.
@@ -112,6 +114,14 @@ Acceptance criteria:
 
 Status: Not started
 
+Dashboard design direction:
+- Original CONVOMITRA logo and brand identity, with no WhatsApp logo or copied interface.
+- Premium, modern, conversation-inspired layout.
+- Distinct deep-ink, neutral, and green/teal visual palette.
+- Responsive desktop and mobile layouts.
+- Accessible typography, contrast, and clear owner controls.
+- Dashboard settings must reflect persisted application state, never placeholder values.
+
 Deliverables:
 - SQLite persistence.
 - Configuration management.
@@ -164,6 +174,6 @@ Acceptance criteria:
 - Implement one small stage at a time.
 - Write tests before connecting external services.
 - Keep provider-specific code outside the policy core.
-- Update this plan when a stage changes.
+- Update this plan and README.md whenever a development phase, feature scope, or project status changes.
 - Never mark a feature complete based only on a successful mock or placeholder.
 - Do not reuse Cupid's runtime or configuration.
