@@ -37,6 +37,8 @@ CONVOMITRA is not intended to be a bulk messaging tool, lead-generation bot, uns
 - Enable or disable the monitoring schedule.
 - Send a relevant private reply to the original sender when the configured rule matches.
 - Prevent duplicate processing of the same message.
+- Track outbound delivery states so timeouts and interrupted sends are not blindly retried.
+- Reuse a stable provider idempotency key when the selected provider explicitly supports it.
 
 The initial proposed schedule is daily from 2:30 AM to 7:30 AM IST. The schedule is intended to be configurable rather than hard-coded.
 
@@ -78,6 +80,8 @@ Planned controls include:
 - Reply cooldowns and rate limits.
 - Activity logs for received, ignored, matched, and replied-to messages.
 - A global emergency stop.
+- Persistent outbound delivery records with prepared, sending, sent, failed, and unknown states.
+- Conservative recovery: an ambiguous timeout is not automatically retried unless provider-side idempotency is explicitly supported.
 - Conservative handling when sender type or message intent cannot be identified reliably.
 
 ## WhatsApp integration and platform limitations
@@ -143,10 +147,11 @@ This project is at the planning and initial implementation stage.
 | Approved-contact assistant | Planned, not implemented |
 | Conversation context and language handling | Planned, not implemented |
 | Dashboard | Design direction documented, implementation not started |
-| Audit logging and emergency stop | Planned, not implemented |
-| Automated tests | Not yet established |
+| Audit logging and emergency stop | Implemented in the provider-independent core and tested |
+| Outbound delivery state and conservative retry controls | Implemented in the provider-independent core and tested; not yet connected to a provider |
+| Automated tests | Established; current CI checks run tests and Ruff |
 
-Features will be marked complete only after implementation and testing. A planned feature should not be treated as available functionality.
+Features will be marked complete only after implementation and testing. A planned feature should not be treated as available functionality. The current delivery state machine does not send messages and does not prove exactly-once delivery. Actual reconciliation and provider idempotency require a supported provider adapter.
 
 ## Getting started
 
@@ -179,6 +184,10 @@ Yes, configurable days, start time, end time, timezone, and an enable or disable
 ### Does CONVOMITRA reply to every WhatsApp message?
 
 No. The intended design limits private replies to approved contacts and group replies to explicit matching rules. Unknown contacts, spam, unsolicited promotions, and messages outside configured rules should be ignored.
+
+### What happens if a message send times out?
+
+An ambiguous send result is recorded as unknown. CONVOMITRA does not blindly retry it because the provider may already have accepted the message. A retry is permitted only after confirmed non-delivery or when the provider explicitly supports idempotency and the same idempotency key is reused. Provider-specific reconciliation is not implemented yet.
 
 ### Does CONVOMITRA send follow-up messages automatically?
 
