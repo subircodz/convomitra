@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -287,6 +288,7 @@ class CooldownStore:
         if (
             isinstance(cooldown_seconds, bool)
             or not isinstance(cooldown_seconds, (int, float))
+            or not math.isfinite(cooldown_seconds)
             or cooldown_seconds < 0
         ):
             raise ValueError("cooldown_seconds must be a non-negative number.")
