@@ -1,0 +1,156 @@
+# CONVOMITRA Development Plan
+
+## Purpose
+
+Build a self-hosted personal communication assistant in small, testable stages. The application must keep message policy separate from WhatsApp transport so that unsupported platform capabilities do not dictate the entire design.
+
+This plan distinguishes intended behavior from implemented behavior. A stage is complete only when its acceptance criteria pass.
+
+## Non-negotiable product rules
+
+1. Monitor only groups explicitly configured by the owner.
+2. The group rule matches only when both "Demo" and "Python" occur in the same message, without case sensitivity.
+3. Group monitoring has individually configurable days, start time, end time, timezone, and an enable or disable control.
+4. The initial schedule defaults to every day from 02:30 to 07:30 in Asia/Kolkata.
+5. A matching group message may trigger one relevant private reply to its sender. No unrelated promotional content.
+6. Private-message automation is limited to contacts explicitly approved by the owner.
+7. The personal assistant responds to incoming messages. It must not initiate conversations or send unsolicited follow-ups.
+8. Unknown contacts, spam, unsolicited promotions, and uncertain sender classifications are skipped.
+9. The assistant must not invent the owner's actions, location, availability, feelings, opinions, or commitments.
+10. Duplicate processing, cooldowns, audit records, and a global emergency stop are required controls.
+11. Do not implement techniques intended to evade platform anti-abuse systems.
+12. Never describe an integration as ban-proof or risk-free.
+
+## Delivery stages
+
+### Stage 0: Repository and engineering foundation
+
+Status: In progress
+
+Deliverables:
+- Python package layout.
+- Development and test configuration.
+- Architecture and implementation plan.
+- Explicit separation between domain rules and external messaging providers.
+
+Acceptance criteria:
+- Repository layout is documented.
+- No WhatsApp provider dependency is required by the core package.
+- Automated tests can run without a WhatsApp account or network access.
+
+### Stage 1: Deterministic policy core
+
+Status: Not started
+
+Deliverables:
+- Message and sender domain types.
+- Configurable group allowlist.
+- Case-insensitive same-message Demo plus Python matcher.
+- Configurable weekly schedule and timezone handling.
+- Explicit decision results such as accept, ignore, and reason.
+- Unit tests for boundaries and edge cases.
+
+Acceptance criteria:
+- Messages containing only one required term do not match.
+- Terms split across separate messages do not match.
+- Matching is case-insensitive.
+- Unconfigured groups are always ignored.
+- Disabled schedules and inactive days or times are ignored.
+- Schedule boundaries and timezone behavior are tested.
+
+### Stage 2: State, deduplication, and response controls
+
+Status: Not started
+
+Deliverables:
+- Persistent message identity and processing state.
+- Duplicate-message protection.
+- Per-contact and per-rule cooldown controls.
+- Outbound reply authorization policy.
+- Audit events.
+- Emergency stop.
+
+Acceptance criteria:
+- Reprocessing the same message cannot send a second reply.
+- A stopped system cannot send outbound messages.
+- Every send decision has a recorded reason.
+- Failed sends can be retried safely without duplicate delivery where the provider supports idempotency.
+
+### Stage 3: Personal conversation engine
+
+Status: Not started
+
+Deliverables:
+- Approved-contact policy.
+- Conversation context interface.
+- Language and tone adaptation for English, Hinglish, and Romanised Bengali.
+- Local model adapter, initially evaluating Ollama.
+- Grounding rules that prevent fabricated personal facts.
+- Conservative handling of uncertain intent.
+
+Acceptance criteria:
+- The assistant only responds to approved inbound private messages.
+- It does not initiate or schedule follow-up messages.
+- It does not invent personal details.
+- Unknown, promotional, and spam messages are skipped.
+- Model output is subject to policy checks before any send operation.
+
+### Stage 4: Storage and dashboard
+
+Status: Not started
+
+Deliverables:
+- SQLite persistence.
+- Configuration management.
+- Group and contact allowlist screens.
+- Schedule controls.
+- Activity and audit views.
+- Emergency stop control.
+
+Acceptance criteria:
+- Settings survive application restarts.
+- Secrets are not displayed or stored in source control.
+- The owner can disable automation immediately.
+- Dashboard state reflects actual application state.
+
+### Stage 5: WhatsApp integration feasibility and adapter
+
+Status: Not started
+
+Deliverables:
+- Written comparison of supported integration approaches.
+- Verification of account eligibility and actual group/private-message capabilities.
+- Provider adapter interface.
+- Integration tests against a permitted test environment.
+- Operational documentation covering limitations and account risks.
+
+Acceptance criteria:
+- No arbitrary existing-group access is assumed.
+- Unsupported capabilities are reported clearly.
+- No production rollout occurs until the selected integration is tested.
+- No anti-detection or evasion behavior is included.
+
+### Stage 6: End-to-end validation
+
+Status: Not started
+
+Deliverables:
+- End-to-end tests for allowed and rejected message flows.
+- Failure and restart tests.
+- Rate-limit and duplicate tests.
+- Privacy and security review.
+- Setup and recovery documentation.
+
+Acceptance criteria:
+- The system fails closed when policy, sender identity, or provider state is uncertain.
+- Every outbound message can be traced to an allowed rule and inbound event.
+- Emergency stop is verified under active processing.
+
+## Working method
+
+- Implement one small stage at a time.
+- Write tests before connecting external services.
+- Keep provider-specific code outside the policy core.
+- Update this plan when a stage changes.
+- Never mark a feature complete based only on a successful mock or placeholder.
+- Do not reuse Cupid's runtime or configuration.
