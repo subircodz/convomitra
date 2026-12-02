@@ -107,6 +107,27 @@ SQLite is the proposed initial store for:
 
 The storage interface should not leak SQLite-specific details into the policy core.
 
+### Outbound delivery state
+
+The outbound delivery store is separate from authorization. Authorization answers whether a proposed reply is allowed; delivery state tracks what happened after a send attempt begins.
+
+Each outbound delivery is uniquely associated with a provider and inbound message and receives a stable idempotency key. The state machine uses:
+
+- `prepared`: delivery record exists; no send attempt has started.
+- `sending`: one worker has atomically reserved an attempt.
+- `sent`: provider acceptance has been confirmed.
+- `failed`: provider rejection or non-delivery has been confirmed.
+- `unknown`: the request may have been accepted, but confirmation was lost or the process stopped.
+
+Retry rules:
+- A definite `failed` result may be retried.
+- An `unknown` result must not be blindly retried.
+- An `unknown` result may be retried only if the provider explicitly guarantees idempotency and the original stored key is reused.
+- A provider lookup may reconcile `unknown` to `sent` or, with evidence of non-acceptance, to `failed`.
+- A process restart converts abandoned `sending` attempts to `unknown`.
+
+This state machine reduces duplicate risk but cannot guarantee exactly-once delivery by itself. That guarantee depends on provider semantics and must be verified in the provider adapter.
+
 ### Outbound policy guard
 
 All outbound messages must pass one central guard. It verifies:
@@ -129,8 +150,11 @@ The guard must fail closed when required facts are missing.
 5. Eligible private messages may be passed to the conversation engine.
 6. The engine returns a draft response.
 7. The outbound guard checks the proposed action.
-8. The adapter sends only after the guard permits it.
-9. The result is recorded for audit and duplicate protection.
+8. The delivery store creates or retrieves one delivery record for the inbound event.
+9. The delivery store atomically reserves a send attempt.
+10. The adapter sends using the stored idempotency key only if the provider supports it.
+11. Confirmed, rejected, or ambiguous outcomes are persisted as sent, failed, or unknown.
+12. The result is recorded for audit and duplicate protection.
 
 For the configured group rule, every configured keyword or phrase must be present in the same message. Matching is case-insensitive, uses whole-word or whole-phrase boundaries, and is deterministic. The initial default entries are "Demo" and "Python", but the owner can replace them without changing code. This matching does not need an LLM.
 
