@@ -1,0 +1,191 @@
+# CONVOMITRA
+
+**Your conversations. Your voice. Your AI.**
+
+CONVOMITRA is a planned self-hosted AI-powered personal communication assistant for WhatsApp. It is being designed to help a person manage selected conversations with configurable rules, contact controls, language-aware responses, and clear safeguards.
+
+> **Project status:** Early development. The repository is being initialized. The features described below are design goals, not claims that the software is already implemented or ready for production.
+
+## What is CONVOMITRA?
+
+CONVOMITRA is a personal WhatsApp communication agent intended to work within user-defined boundaries. It combines configurable message monitoring with an AI-assisted response engine.
+
+The project has two main goals:
+
+1. **Configured group monitoring:** Check only the WhatsApp groups selected by the owner, during configured days and time windows, for messages that meet explicit matching rules.
+2. **Approved-contact conversations:** Assist with incoming private conversations from contacts approved by the owner, using relevant conversation context and a language style suited to the exchange.
+
+CONVOMITRA is not intended to be a bulk messaging tool, lead-generation bot, unsolicited outreach system, or mass group-monitoring service.
+
+## Planned capabilities
+
+### 1. Configurable group message rules
+
+- Monitor only groups explicitly selected by the owner.
+- Match messages containing both the words Demo and Python in the same message.
+- Match without case sensitivity.
+- Configure active days of the week.
+- Configure a start time and end time.
+- Use Asia/Kolkata as the initial default timezone.
+- Enable or disable the monitoring schedule.
+- Send a relevant private reply to the original sender when the configured rule matches.
+- Prevent duplicate processing of the same message.
+
+The initial proposed schedule is daily from 2:30 AM to 7:30 AM IST. The schedule is intended to be configurable rather than hard-coded.
+
+A group match is not permission to send unrelated promotions. Automated replies must remain relevant to the message that triggered them.
+
+### 2. Personal contact assistant
+
+- Respond only to incoming private messages from contacts approved by the owner.
+- Use conversation history where available and appropriate.
+- Support English, Hinglish, and Romanised Bengali.
+- Adapt wording and tone to the conversation without pretending to be a human.
+- Maintain context across a natural back-and-forth exchange.
+- Ignore unknown contacts and messages identified as spam or unsolicited promotions.
+- Avoid initiating conversations or sending follow-up messages when the other person has stopped replying.
+- Avoid inventing the owner's activities, opinions, feelings, availability, or commitments.
+
+### 3. Owner controls and accountability
+
+Planned controls include:
+
+- Contact and group allowlists.
+- Configurable schedules and matching rules.
+- Duplicate-message protection.
+- Reply cooldowns and rate limits.
+- Activity logs for received, ignored, matched, and replied-to messages.
+- A global emergency stop.
+- Conservative handling when sender type or message intent cannot be identified reliably.
+
+## WhatsApp integration and platform limitations
+
+WhatsApp integration is a key technical constraint for this project.
+
+The official WhatsApp Business Platform does not provide unrestricted access to arbitrary existing WhatsApp group conversations. Its Groups API has eligibility and group-creation restrictions, and it is not a general-purpose way to monitor groups that already exist in a user's WhatsApp account.
+
+The WhatsApp Business App and the official Cloud API also have different capabilities. Coexistence eligibility and supported features depend on the account setup and provider. Group-message access must not be assumed to be available through Coexistence.
+
+Unofficial WhatsApp Web or linked-device automation may introduce account, privacy, reliability, and terms-of-service risks. No integration can honestly be described as ban-proof or risk-free. CONVOMITRA will document integration limitations and will not implement techniques intended to evade platform anti-abuse systems.
+
+**The WhatsApp connector has not yet been finalized.** Do not assume that group monitoring or automated replies are currently working.
+
+## Proposed technical architecture
+
+The initial architecture is planned around separate components so that messaging integration can be changed without rewriting the conversation logic.
+
+| Component | Proposed responsibility |
+| --- | --- |
+| Python | Core application logic |
+| FastAPI | Local API and webhook endpoints |
+| SQLite | Initial local storage for settings, contacts, message state, and audit records |
+| Ollama | Optional local language model runtime |
+| APScheduler | Configurable day and time scheduling |
+| Web dashboard | Configuration, activity visibility, and emergency controls |
+| Connector layer | Isolate WhatsApp integration from application rules |
+
+These are proposed technologies. The final choices may change after integration feasibility and resource requirements are tested.
+
+## Privacy and safety principles
+
+CONVOMITRA is intended to be owner-controlled and conservative by default.
+
+- Process only configured groups and approved contacts.
+- Keep credentials and access tokens out of source control.
+- Store only the data needed for configured functionality.
+- Do not send unsolicited messages or bulk promotions.
+- Do not fabricate personal information or commitments.
+- Provide an emergency stop and an auditable activity history.
+- Document platform restrictions and integration risks.
+- Treat uncertain sender classification or message intent conservatively.
+
+Before using the software with real conversations, the owner should review applicable WhatsApp terms, privacy obligations, local laws, and the permissions of everyone whose messages may be processed.
+
+## Development status
+
+This project is at the planning and initial implementation stage.
+
+| Area | Status |
+| --- | --- |
+| Project scope and requirements | Defined at a high level |
+| WhatsApp integration | Under investigation |
+| Group monitoring | Planned, not implemented |
+| Configurable schedule | Planned, not implemented |
+| Approved-contact assistant | Planned, not implemented |
+| Conversation context and language handling | Planned, not implemented |
+| Dashboard | Planned, not implemented |
+| Audit logging and emergency stop | Planned, not implemented |
+| Automated tests | Not yet established |
+
+Features will be marked complete only after implementation and testing. A planned feature should not be treated as available functionality.
+
+## Getting started
+
+There is no production-ready installation or run procedure yet. Setup instructions will be added after the application structure, dependencies, configuration format, and supported WhatsApp integration have been established.
+
+For now, follow the repository for development updates and implementation notes.
+
+## Frequently asked questions
+
+### What is CONVOMITRA?
+
+CONVOMITRA is a planned self-hosted AI-powered personal WhatsApp communication assistant. It is designed to apply owner-defined rules to selected group messages and assist with incoming conversations from approved contacts.
+
+### Can CONVOMITRA monitor any WhatsApp group?
+
+That is not currently established. The official WhatsApp Groups API has restrictions and does not provide general access to arbitrary existing groups. The supported integration must be determined before this feature can be promised.
+
+### Can I choose which groups CONVOMITRA monitors?
+
+The intended design is to monitor only groups explicitly configured by the owner. This feature is planned and is not yet implemented.
+
+### Can I set specific days and hours?
+
+Yes, configurable days, start time, end time, timezone, and an enable or disable control are part of the design. The scheduling feature is planned and is not yet implemented.
+
+### Does CONVOMITRA reply to every WhatsApp message?
+
+No. The intended design limits private replies to approved contacts and group replies to explicit matching rules. Unknown contacts, spam, unsolicited promotions, and messages outside configured rules should be ignored.
+
+### Does CONVOMITRA send follow-up messages automatically?
+
+No. The intended personal assistant responds to incoming messages. It is not designed to initiate conversations or keep messaging someone after they stop replying.
+
+### Which languages will CONVOMITRA support?
+
+The initial language goals are English, Hinglish, and Romanised Bengali. Actual language handling will depend on the selected model and implementation.
+
+### Is CONVOMITRA safe from WhatsApp bans?
+
+No third-party automation approach can guarantee that an account will never be restricted or banned. Integration method, platform rules, message behavior, and account eligibility all matter. The project will document known risks rather than promise ban-free automation.
+
+### Does CONVOMITRA use a cloud AI service?
+
+The proposed design includes optional local model support through Ollama. The final AI configuration has not yet been implemented or finalized.
+
+## Project goals
+
+CONVOMITRA aims to make personal communication assistance configurable, understandable, privacy-conscious, and controlled by the account owner. The priority is reliable behavior and clear boundaries, not sending the highest possible number of messages.
+
+## Search and discovery
+
+Topics related to this project include:
+
+- CONVOMITRA personal WhatsApp assistant
+- Self-hosted WhatsApp AI assistant
+- AI-powered personal communication agent
+- WhatsApp message automation with configurable rules
+- WhatsApp group message monitoring limitations
+- Local AI assistant with Ollama
+- Python FastAPI WhatsApp integration
+- Contact-based conversational assistant
+- Multilingual AI messaging assistant
+
+---
+
+**Repository:** https://github.com/subircodz/convomitra
+
+**Project name:** CONVOMITRA  
+**Project category:** Personal AI communication assistant  
+**Primary focus:** Configurable WhatsApp communication assistance  
+**Development stage:** Early development
