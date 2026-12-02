@@ -73,3 +73,19 @@ def test_database_parent_directory_is_created(tmp_path) -> None:
     store = ProcessedMessageStore(database_path)
     assert store.claim_message("test-provider", "message-1") is True
     assert database_path.exists()
+
+
+def test_outbound_authorization_can_be_reserved_only_once(tmp_path) -> None:
+    store = ProcessedMessageStore(tmp_path / "state.sqlite3")
+    assert store.claim_message("test-provider", "message-1") is True
+
+    assert store.authorize_outbound_once("test-provider", "message-1") is True
+    assert store.authorize_outbound_once("test-provider", "message-1") is False
+
+
+def test_outbound_authorization_requires_an_uncompleted_claim(tmp_path) -> None:
+    store = ProcessedMessageStore(tmp_path / "state.sqlite3")
+    assert store.authorize_outbound_once("test-provider", "missing") is False
+    store.claim_message("test-provider", "message-1")
+    assert store.mark_completed("test-provider", "message-1") is True
+    assert store.authorize_outbound_once("test-provider", "message-1") is False
