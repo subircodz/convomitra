@@ -2,7 +2,7 @@ import sqlite3
 
 import pytest
 
-from convomitra.core.state import EmergencyStopStore
+from convomitra.core.emergency_stop import EmergencyStopStore
 
 
 def test_emergency_stop_is_active_on_first_initialization(tmp_path) -> None:
