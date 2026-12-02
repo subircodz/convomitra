@@ -97,3 +97,58 @@ def test_message_without_both_terms_is_rejected() -> None:
     decision = evaluate_group_message(make_message("Demo available"), config)
     assert not decision.allowed
     assert decision.reason is DecisionReason.REQUIRED_TERMS_NOT_FOUND
+
+
+def test_configured_keywords_can_be_changed_without_code_changes() -> None:
+    config = GroupMonitorConfig(
+        enabled=True,
+        allowed_group_ids=frozenset({"configured-group"}),
+        required_keywords=("Tomorrow", "Gen AI"),
+    )
+
+    decision = evaluate_group_message(
+        make_message("Tomorrow we can run a Gen AI session."),
+        config,
+    )
+
+    assert decision.allowed
+    assert decision.reason is DecisionReason.ALLOWED
+
+
+def test_configured_keyword_phrases_are_case_insensitive() -> None:
+    assert contains_required_terms(
+        "TOMORROW: INTRO TO GEN AI",
+        ("Tomorrow", "Gen AI"),
+    )
+
+
+def test_all_configured_keywords_must_be_in_the_same_message() -> None:
+    assert not contains_required_terms(
+        "Tomorrow we can discuss the topic.",
+        ("Tomorrow", "Gen AI"),
+    )
+    assert not contains_required_terms(
+        "A short Gen AI session.",
+        ("Tomorrow", "Gen AI"),
+    )
+
+
+def test_keyword_matching_does_not_match_partial_words() -> None:
+    assert not contains_required_terms(
+        "Tomorrow we discuss Generative AI.",
+        ("Tomorrow", "Gen AI"),
+    )
+
+
+def test_empty_keyword_configuration_is_rejected() -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="non-empty tuple"):
+        GroupMonitorConfig(required_keywords=())
+
+
+def test_duplicate_keywords_are_rejected_case_insensitively() -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="duplicates"):
+        GroupMonitorConfig(required_keywords=("Python", "python"))
