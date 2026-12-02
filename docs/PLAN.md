@@ -69,14 +69,16 @@ Progress:
 - Persistent per-contact and per-rule cooldown reservations implemented and tested.
 - Metadata-only append audit log implemented and tested.
 - Persistent global emergency stop implemented and tested, defaulting to active.
-- Central outbound authorization remains outstanding.
+- Central outbound authorization guard implemented and tested. It re-evaluates the group/contact policy, checks claimed inbound state, atomically reserves cooldowns and one outbound authorization, and records the decision.
+- Provider integration, delivery reconciliation, and safe retry semantics remain outstanding.
 
 Deliverables:
 - Persistent message identity and processing state.
 - Duplicate-message protection.
 - Persistent approved-contact allowlist and private-contact eligibility policy.
 - Atomic per-contact and per-rule cooldown controls.
-- Outbound reply authorization policy.
+- Central outbound reply authorization policy.
+- One-time outbound authorization reservation per inbound event.
 - Metadata-only audit events.
 - Global emergency stop, active by default and fail-closed if its state row is missing.
 
