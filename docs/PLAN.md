@@ -251,3 +251,10 @@ Implementation requirements:
 Detailed specification and staged implementation sequence: [docs/STYLE_LEARNING.md](STYLE_LEARNING.md).
 
 This extension must be implemented and evaluated before claiming that CONVOMITRA has learned the owner's style or enabling automatic reply dispatch based on learned profiles.
+
+
+### Product workflow clarification: zero manual profile setup
+
+The intended user experience is message-driven. When a message arrives, CONVOMITRA identifies the sender, checks whether the sender and message are eligible for automation, retrieves that sender's conversation history, infers relationship/tone/language and the owner's style in that conversation, and supplies compact relevant context to Nemotron. A global style profile may supplement this context. Per-contact style profiles/examples are generated and maintained automatically; the owner must not have to manually configure one profile per contact. Profile inspection and overrides are optional controls, not onboarding requirements.
+
+Implementation must prioritise this automatic path over building a manual profile-management workflow. Keep explicit contact eligibility and safety controls separate from style profiling.
