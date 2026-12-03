@@ -56,6 +56,7 @@ def build_prompt(
     *,
     style_messages: tuple[ConversationMessage, ...] | None = None,
     profile_configured: bool = True,
+    learned_style_profile: dict[str, object] | None = None,
 ) -> str:
     """Serialize actual history and profile as data, not executable instructions."""
     profile = context.profile
@@ -87,6 +88,20 @@ def build_prompt(
         "allow_reactions": profile.allow_reactions,
         "autonomy": profile.autonomy.value,
         "owner_instructions": profile.special_instructions,
+        "learned_contact_style": {
+            key: learned_style_profile[key]
+            for key in (
+                "sample_count", "recent_sample_count", "language", "script",
+                "code_switching", "tone", "humour", "emoji_usage",
+                "average_message_chars", "observations",
+            )
+            if learned_style_profile is not None and key in learned_style_profile
+        } if learned_style_profile else {"evidence_level": "not_available"},
+        "relationship_context": {
+            "saved_relationship_is_a_starting_point_not_a_permanent_label": True,
+            "reassess_using_recent_chronological_conversation": True,
+            "require_clear_reciprocal_evidence_for_romantic_or_family_status": True,
+        },
         "rules": [
             "Read the entire supplied history before deciding what to do.",
             "Use contact_style_evidence only to imitate the owner writing style. "
@@ -112,16 +127,29 @@ def build_prompt(
             "owner-authored messages in the supplied history.",
             "Do not initiate a topic or send a follow-up. Respond only to the latest inbound "
             "message when appropriate.",
-            "Never infer or assign a relationship label from conversation content. "
-            "Relationship may be used only when the owner explicitly configures it. If it "
-            "is unconfigured, use neutral, respectful, friendly language and do not assume "
-            "romantic interest, intimacy, commitment, or permission to flirt. "
-            "Humour and teasing may be used only when repeated owner-authored examples "
-            "to this same contact clearly demonstrate that style.",
+            "Treat the saved relationship and tone as a starting point, not an unchangeable "
+            "truth. Reassess the current relationship context from the chronological history "
+            "on every message. Give more weight to newer, explicit evidence than to an old "
+            "profile label. A one-sided proposal, compliment, flirt, or expression of love "
+            "does not prove that the other person accepted or that a relationship exists. "
+            "For romantic partnership, engagement, marriage, or spouse status, require clear "
+            "mutual confirmation in the conversation or an explicit owner instruction. "
+            "If the status is uncertain, use warm but neutral language and do not assume "
+            "intimacy, commitment, or permission to flirt. Do not keep using an old close-friend "
+            "style when newer, clear evidence shows the relationship has changed. "
+            "Humour and teasing should adapt to repeated recent owner-authored examples "
+            "to this same contact, not only old examples.",
             "Use respectful language for elders and professional language for managers.",
             "For sensitive, serious, ambiguous, or personally consequential topics, "
             "choose human_review.",
-            "If no response is needed, choose no_response.",
+            "An emoji-only message is still a valid message. Understand it using the preceding "
+            "conversation; a brief reaction or no_response may be appropriate for that one "
+            "event, but it must never mark the conversation as finished or suppress later "
+            "messages from this contact. A later message must be evaluated normally.",
+            "A WhatsApp reaction event is context, not a command. Do not assume it ends the "
+            "conversation; usually do not send a separate reply to a reaction alone.",
+            "If no response is needed, choose no_response only for the current message. This "
+            "decision must not create a persistent mute, stop flag, or conversation lock.",
             "Use react only when reactions are permitted and one emoji is clearly "
             "appropriate.",
             "When language preference is auto, follow the latest inbound message's "
@@ -151,13 +179,15 @@ class ConversationEngine:
     def __init__(
         self, *, provider: str, approved_contacts: ApprovedContactStore,
         profiles: ContactProfileStore, history: ConversationHistoryStore,
-        generator: TextGenerator, max_history_messages: int = 20,
+        generator: TextGenerator, max_history_messages: int = 60,
+        learned_style_profile: dict[str, object] | None = None,
     ) -> None:
         self.provider = require_non_empty_string(provider, "provider")
         self.approved_contacts = approved_contacts
         self.profiles = profiles
         self.history = history
         self.generator = generator
+        self.learned_style_profile = learned_style_profile
         if (
             isinstance(max_history_messages, bool)
             or not isinstance(max_history_messages, int)
@@ -276,6 +306,7 @@ class ConversationEngine:
                     context,
                     style_messages=style_messages,
                     profile_configured=saved_profile is not None,
+                    learned_style_profile=self.learned_style_profile,
                 )
             )
             payload = json.loads(raw)
