@@ -1,4 +1,5 @@
 """Local-only CONVOMITRA dashboard for linked-device history and profile review."""
+# ruff: noqa: I001  # Environment bootstrap import must precede application imports.
 from __future__ import annotations
 
 import json
