@@ -151,12 +151,21 @@ def draft_live_inbound(data: dict) -> dict:
         exclude_message_key=message_id,
     )
     sync_reviewed_contact_profiles()
+    review = next(
+        (
+            item for item in StyleProfileReviewStore(APP_DB).list_reviews()
+            if item["contact_id"] == contact_id
+        ),
+        None,
+    )
+    learned_style_profile = review["inferred"] if review else None
     engine = ConversationEngine(
         provider="whatsapp-linked-device",
         approved_contacts=ApprovedContactStore(APP_DB),
         profiles=ContactProfileStore(APP_DB),
         history=ConversationHistoryStore(APP_DB),
         generator=build_live_text_generator(),
+        learned_style_profile=learned_style_profile,
     )
     message = ConversationMessage(
         message_id=message_id,
