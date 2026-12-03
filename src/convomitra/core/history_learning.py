@@ -194,7 +194,7 @@ class StyleProfileReviewStore:
         if not isinstance(overrides, dict):
             raise ValueError("overrides must be a JSON object")
         for key, value in overrides.items():
-            if key not in allowed or value not in allowed[key]:
+            if key not in allowed or not isinstance(value, str) or value not in allowed[key]:
                 raise ValueError(f"Unsupported profile override: {key}")
         with sqlite3.connect(self.path) as db:
             cursor = db.execute("""
