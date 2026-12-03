@@ -78,7 +78,7 @@ def run_chat(
     diagnostic_generator: DiagnosticTextGenerator | None = None,
     debug_llm: bool = False,
 ) -> None:
-    """Read synthetic inbound turns and print drafts without dispatching them."""
+    """Read synthetic inbound turns; only owner-confirmed replies enter history."""
     contact_id = "local-simulator-contact"
     turn = 0
     print("\nLocal simulation only. Nothing is sent to WhatsApp.")
@@ -133,18 +133,29 @@ def run_chat(
             print(f"Reason: {draft.reason}")
 
         if draft.action is DraftAction.REPLY and draft.text:
-            owner_message = ConversationMessage(
-                message_id=f"sim-owner-{turn}",
-                sender_id="simulated-owner",
-                text=draft.text,
-                sent_at=now + timedelta(microseconds=1),
-                is_from_owner=True,
-            )
-            engine.history.add_message(
-                provider="local-simulator",
-                contact_id=contact_id,
-                message=owner_message,
-            )
+            try:
+                confirmation = input(
+                    "Did you actually send this draft? [y/N]: "
+                ).strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                print("\\nDraft not added to history.")
+                return
+            if confirmation in {"y", "yes"}:
+                owner_message = ConversationMessage(
+                    message_id=f"sim-owner-{turn}",
+                    sender_id="simulated-owner",
+                    text=draft.text,
+                    sent_at=now + timedelta(microseconds=1),
+                    is_from_owner=True,
+                )
+                engine.history.add_message(
+                    provider="local-simulator",
+                    contact_id=contact_id,
+                    message=owner_message,
+                )
+                print("Confirmed. Draft added to simulated owner history.")
+            else:
+                print("Not confirmed. Draft will not be treated as sent.")
         print()
 
 
