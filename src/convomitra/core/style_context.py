@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import re
-from collections import Counter
-
 from convomitra.core.communication import ConversationMessage
 
 _SENSITIVE_MARKERS = (
