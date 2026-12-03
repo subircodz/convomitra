@@ -199,3 +199,21 @@ def test_review_store_rejects_unsupported_overrides(tmp_path: Path) -> None:
         assert "Unsupported profile override" in str(exc)
     else:
         raise AssertionError("Unsupported override should be rejected")
+
+
+
+def test_recent_owner_style_drives_current_inference_but_lifetime_count_is_kept() -> None:
+    messages = tuple(
+        ConversationMessage(
+            f"owner-{index}", "owner",
+            "haha 😜 close friend style" if index < 35 else "Thank you. I appreciate it.",
+            datetime(2026, 2, 1, tzinfo=UTC),
+            True,
+        )
+        for index in range(40)
+    )
+    profile = infer_style_profile(messages)
+    assert profile["sample_count"] == 40
+    assert profile["recent_sample_count"] == 30
+    assert profile["tone"] == "friendly_or_neutral"
+    assert profile["humour"] == "not_established"
