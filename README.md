@@ -287,3 +287,8 @@ Topics related to this project include:
 **Project category:** Personal AI communication assistant  
 **Primary focus:** Configurable WhatsApp communication assistance  
 **Development stage:** Early development
+
+
+### Deterministic draft safety checks
+
+Generated reply text is now checked by a provider-independent deterministic layer before it can be marked ready. The initial conservative rules route unknown owner activity/location questions and meeting requests to human review, reject a small set of unsupported first-person state/commitment claims, and flag exact repetitions of contact-authored messages. These checks are intentionally limited lexical safeguards, not a multilingual semantic guarantee. A passing result does not prove every statement is true; automatic sending remains out of scope.
