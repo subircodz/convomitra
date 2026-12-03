@@ -19,8 +19,7 @@ let timezone = process.env.CONVOMITRA_TIMEZONE ?? 'Asia/Kolkata';
 let activeStart = process.env.CONVOMITRA_ACTIVE_START ?? '02:30';
 let activeEnd = process.env.CONVOMITRA_ACTIVE_END ?? '07:30';
 let scheduleEnabled = true;
-let operatingMode: 'manual' | 'automatic' | 'paused' = 'manual';
-const manualTakeoverPauseMs = 60 * 60 * 1000;
+let operatingMode: 'manual' | 'automatic' = 'manual';
 // Global sending remains opt-in. Each contact also needs its own database permission.
 const outboundDispatchEnabled = process.env.CONVOMITRA_ENABLE_OUTBOUND_DISPATCH === 'true';
 const configuredContactLimit = Number(process.env.CONVOMITRA_MAX_NIGHTLY_CONTACTS ?? 5);
@@ -82,7 +81,6 @@ db.exec([
   'CREATE TABLE IF NOT EXISTS media (message_key TEXT PRIMARY KEY, media_path TEXT NOT NULL, mime_type TEXT NOT NULL, file_name TEXT NOT NULL, size_bytes INTEGER NOT NULL, downloaded_at TEXT NOT NULL, FOREIGN KEY (message_key) REFERENCES messages(message_key) ON DELETE CASCADE)',
   'CREATE TABLE IF NOT EXISTS nightly_contact_usage (local_date TEXT NOT NULL, contact_jid TEXT NOT NULL, reserved_at TEXT NOT NULL, PRIMARY KEY (local_date, contact_jid))',
   'CREATE TABLE IF NOT EXISTS connector_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL)',
-  'CREATE TABLE IF NOT EXISTS manual_takeovers (contact_jid TEXT PRIMARY KEY, paused_until INTEGER NOT NULL, updated_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS group_rules (group_jid TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, keywords_json TEXT NOT NULL DEFAULT \'[]\', match_mode TEXT NOT NULL DEFAULT \'all\', days_json TEXT NOT NULL DEFAULT \'[1,2,3,4,5]\', start_time TEXT NOT NULL DEFAULT \'09:00\', end_time TEXT NOT NULL DEFAULT \'17:00\', timezone TEXT NOT NULL DEFAULT \'Asia/Kolkata\', updated_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS group_match_events (message_key TEXT PRIMARY KEY, group_jid TEXT NOT NULL, sender_jid TEXT NOT NULL, matched_keywords_json TEXT NOT NULL, matched_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'matched_dry_run\')'
 ].join(';'));
@@ -104,7 +102,7 @@ activeStart = savedSettings.get('active_start') ?? activeStart;
 activeEnd = savedSettings.get('active_end') ?? activeEnd;
 scheduleEnabled = savedSettings.get('schedule_enabled') !== 'false';
 const savedMode = savedSettings.get('operating_mode');
-operatingMode = savedMode === 'automatic' || savedMode === 'paused' ? savedMode : 'manual';
+operatingMode = savedMode === 'automatic' ? 'automatic' : 'manual';
 
 const mediaRows = db.prepare('SELECT message_key,media_path,downloaded_at FROM media').all() as { message_key: string; media_path: string; downloaded_at: string }[];
 const mediaCutoff = Date.now() - mediaRetentionDays * 24 * 60 * 60 * 1000;
@@ -223,17 +221,6 @@ function saveMessages(items: WAMessage[], source: string) {
   const tx = db.transaction((rows: WAMessage[]) => {
     for (const message of rows) {
       saveMessage(message, source);
-      // A live owner-authored private message means the owner has taken over this chat.
-      // History imports never create a takeover. The 60-minute pause is reset by each manual reply.
-      if (source === 'live' && message.key.fromMe === true && message.key.remoteJid && !message.key.remoteJid.endsWith('@g.us') && !message.key.remoteJid.endsWith('@broadcast')) {
-        const now = Date.now();
-        const pauseUntil = now + manualTakeoverPauseMs;
-        const updatedAt = new Date(now).toISOString();
-        const phoneMapping = db.prepare('SELECT pn FROM lid_pn_mappings WHERE lid=?').get(message.key.remoteJid) as { pn: string } | undefined;
-        const upsertPause = db.prepare('INSERT INTO manual_takeovers (contact_jid,paused_until,updated_at) VALUES (?,?,?) ON CONFLICT(contact_jid) DO UPDATE SET paused_until=excluded.paused_until, updated_at=excluded.updated_at');
-        upsertPause.run(message.key.remoteJid, pauseUntil, updatedAt);
-        if (phoneMapping?.pn) upsertPause.run(phoneMapping.pn, pauseUntil, updatedAt);
-      }
     }
   });
   tx(items);
@@ -276,15 +263,6 @@ function evaluateGroupMessage(message: WAMessage) {
 // Group names are taken from WhatsApp history/contact sync. Do not bulk-fetch
 // metadata for every stored group: this can trigger provider rate limits.
 
-function getManualPause(jid: string) {
-  const row = db.prepare('SELECT paused_until FROM manual_takeovers WHERE contact_jid=?').get(jid) as { paused_until: number } | undefined;
-  if (!row) return null;
-  if (row.paused_until <= Date.now()) {
-    db.prepare('DELETE FROM manual_takeovers WHERE contact_jid=? AND paused_until<=?').run(jid, Date.now());
-    return null;
-  }
-  return row.paused_until;
-}
 function sendJson(res: ServerResponse, status: number, value: unknown) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(value));
@@ -534,14 +512,13 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/automation/mode') {
       const data = await body(req);
       const mode = data.mode;
-      if (mode !== 'manual' && mode !== 'automatic' && mode !== 'paused') throw new Error('Mode must be manual, automatic, or paused.');
+      if (mode !== 'manual' && mode !== 'automatic') throw new Error('Mode must be manual or automatic.');
       db.prepare('INSERT INTO connector_settings (setting_key,setting_value) VALUES (\'operating_mode\',?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value').run(mode);
       operatingMode = mode;
       return sendJson(res, 200, { operatingMode, outboundAllowedByMode: operatingMode === 'automatic' });
     }
     if (req.method === 'GET' && url.pathname === '/automation') {
-      const rows = db.prepare('SELECT contact_jid,paused_until,updated_at FROM manual_takeovers WHERE paused_until>? ORDER BY paused_until DESC').all(Date.now()) as { contact_jid: string; paused_until: number; updated_at: string }[];
-      return sendJson(res, 200, { operatingMode, manualTakeoverPauseMinutes: 60, manualTakeovers: rows });
+      return sendJson(res, 200, { operatingMode });
     }
     if (req.method === 'POST' && url.pathname === '/settings') {
       const data = await body(req);
@@ -657,11 +634,8 @@ const server = createServer(async (req, res) => {
       const candidate = db.prepare('SELECT enabled,auto_reply_enabled FROM candidates WHERE jid=?').get(jid) as { enabled: number; auto_reply_enabled: number } | undefined;
       if (!candidate || candidate.enabled !== 1) return sendJson(res, 403, { error: 'Recipient is not an enabled contact candidate.' });
       if (candidate.auto_reply_enabled !== 1) return sendJson(res, 403, { error: 'Automatic replies are not enabled for this contact.' });
-      const pausedUntil = getManualPause(jid);
-      if (pausedUntil !== null) return sendJson(res, 423, { error: 'Manual takeover is active for this contact.', pausedUntil: new Date(pausedUntil).toISOString() });
-      // Recheck mutable gates immediately before the provider call. This narrows, but cannot
-      // eliminate, the race with a manual send from the separate WhatsApp phone client.
-      if (operatingMode !== 'automatic' || !isInsideActiveWindow() || getManualPause(jid) !== null) {
+      // Recheck mutable global gates immediately before the provider call.
+      if (operatingMode !== 'automatic' || !isInsideActiveWindow()) {
         return sendJson(res, 409, { error: 'Outbound authorization changed before dispatch. No message was sent.' });
       }
       const day = localDateKey();
