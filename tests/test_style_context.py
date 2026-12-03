@@ -1,0 +1,53 @@
+from datetime import UTC, datetime
+
+from convomitra.core.communication import ConversationMessage
+from convomitra.core.style_context import build_contact_style_evidence
+
+
+def message(message_id: str, sender: str, text: str, owner: bool) -> ConversationMessage:
+    return ConversationMessage(
+        message_id=message_id,
+        sender_id=sender,
+        text=text,
+        sent_at=datetime(2026, 12, 3, tzinfo=UTC),
+        is_from_owner=owner,
+    )
+
+
+def test_style_evidence_uses_only_owner_messages_from_supplied_contact_history() -> None:
+    history = (
+        message("1", "friend-1", "ki korchis?", False),
+        message("2", "owner", "arey kichu na re 😄", True),
+        message("3", "friend-1", "office a niki?", False),
+        message("4", "owner", "na re, ekhono ber hoi ni", True),
+    )
+
+    evidence = build_contact_style_evidence(history)
+
+    assert evidence["evidence_level"] == "contact_history"
+    assert evidence["owner_message_examples"] == [
+        "arey kichu na re 😄",
+        "na re, ekhono ber hoi ni",
+    ]
+    assert "ki korchis?" not in str(evidence)
+    assert "office a niki?" not in str(evidence)
+
+
+def test_style_evidence_excludes_sensitive_examples() -> None:
+    history = (
+        message("1", "owner", "My OTP is 123456", True),
+        message("2", "owner", "Arey ki khobor re 😄", True),
+    )
+
+    evidence = build_contact_style_evidence(history)
+
+    assert evidence["owner_message_examples"] == ["Arey ki khobor re 😄"]
+
+
+def test_style_evidence_without_owner_messages_is_explicitly_empty() -> None:
+    history = (message("1", "friend-1", "hello", False),)
+
+    evidence = build_contact_style_evidence(history)
+
+    assert evidence["evidence_level"] == "none"
+    assert evidence["owner_message_examples"] == []
