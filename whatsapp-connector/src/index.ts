@@ -269,18 +269,8 @@ function evaluateGroupMessage(message: WAMessage) {
   db.prepare('INSERT OR IGNORE INTO group_match_events (message_key,group_jid,sender_jid,matched_keywords_json,matched_at,status) VALUES (?,?,?,?,?,?)')
     .run(messageKey, jid, message.key.participant ?? '', JSON.stringify(matched), new Date().toISOString(), 'matched_dry_run');
 }
-async function refreshGroupNames() {
-  if (!sock) return;
-  const rows = db.prepare("SELECT jid FROM chats WHERE is_group=1").all() as { jid: string }[];
-  for (const row of rows) {
-    try {
-      const metadata = await sock.groupMetadata(row.jid);
-      if (metadata?.subject) chatUpsert.run({ jid: row.jid, name: metadata.subject, is_group: 1, last_message_at: null, updated_at: new Date().toISOString() });
-    } catch (error) {
-      console.warn('Could not refresh group metadata for ' + row.jid + ':', error instanceof Error ? error.message : error);
-    }
-  }
-}
+// Group names are taken from WhatsApp history/contact sync. Do not bulk-fetch
+// metadata for every stored group: this can trigger provider rate limits.
 
 function getManualPause(jid: string) {
   const row = db.prepare('SELECT paused_until FROM manual_takeovers WHERE contact_jid=?').get(jid) as { paused_until: number } | undefined;
@@ -463,7 +453,6 @@ async function connect() {
       void syncLidPnMappingsFromSession().catch(error => {
         console.error('Could not recover LID-PN mappings from the existing session:', error);
       });
-      void refreshGroupNames();
     }
     if (update.connection === 'close') {
       connected = false;
@@ -577,7 +566,6 @@ const server = createServer(async (req, res) => {
       });
     }
     if (req.method === 'GET' && url.pathname === '/groups') {
-      await refreshGroupNames();
       const rows = db.prepare(`SELECT c.jid,c.name,c.last_message_at,COALESCE(r.enabled,0) AS enabled,COALESCE(r.keywords_json,'[]') AS keywords_json,COALESCE(r.match_mode,'all') AS match_mode,COALESCE(r.days_json,'[1,2,3,4,5]') AS days_json,COALESCE(r.start_time,'09:00') AS start_time,COALESCE(r.end_time,'17:00') AS end_time,COALESCE(r.timezone,'Asia/Kolkata') AS timezone,(SELECT COUNT(*) FROM group_match_events e WHERE e.group_jid=c.jid) AS matched_messages FROM chats c LEFT JOIN group_rules r ON r.group_jid=c.jid WHERE c.is_group=1 ORDER BY COALESCE(c.name,c.jid)`).all();
       return sendJson(res, 200, rows);
     }
