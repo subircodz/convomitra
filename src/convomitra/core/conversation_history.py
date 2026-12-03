@@ -78,9 +78,10 @@ class ConversationHistoryStore:
             connection.close()
 
     def get_recent_owner_messages(
-        self, *, provider: str, contact_id: str, limit: int | None = 20
+        self, *, provider: str, contact_id: str, limit: int | None = 20,
+        at_or_before: datetime | None = None,
     ) -> tuple[ConversationMessage, ...]:
-        """Read owner-authored messages; pass limit=None to read the full contact history."""
+        """Read owner-authored messages, optionally bounded by an inbound event time."""
         require_non_empty_string(provider, "provider")
         require_non_empty_string(contact_id, "contact_id")
         if limit is not None and (
@@ -93,9 +94,12 @@ class ConversationHistoryStore:
                 SELECT message_id, sender_id, text, sent_at, is_from_owner
                 FROM conversation_messages
                 WHERE provider = ? AND contact_id = ? AND is_from_owner = 1
-                ORDER BY sent_at DESC, rowid DESC
             """
             params: tuple[object, ...] = (provider, contact_id)
+            if at_or_before is not None:
+                query += " AND sent_at <= ?"
+                params += (at_or_before.isoformat(),)
+            query += " ORDER BY sent_at DESC, rowid DESC"
             if limit is not None:
                 query += " LIMIT ?"
                 params += (limit,)
@@ -132,6 +136,42 @@ class ConversationHistoryStore:
                 LIMIT ?
                 """,
                 (provider, contact_id, limit),
+            ).fetchall()
+            return tuple(
+                ConversationMessage(
+                    message_id=str(row["message_id"]),
+                    sender_id=str(row["sender_id"]),
+                    text=str(row["text"]),
+                    sent_at=datetime.fromisoformat(str(row["sent_at"])),
+                    is_from_owner=bool(row["is_from_owner"]),
+                )
+                for row in reversed(rows)
+            )
+        finally:
+            connection.close()
+
+    def get_recent_at_or_before(
+        self, *, provider: str, contact_id: str, at_or_before: datetime,
+        limit: int = 20,
+    ) -> tuple[ConversationMessage, ...]:
+        """Read context no later than the triggering inbound event."""
+        require_non_empty_string(provider, "provider")
+        require_non_empty_string(contact_id, "contact_id")
+        if not isinstance(at_or_before, datetime):
+            raise ValueError("at_or_before must be a datetime.")
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError("limit must be a positive integer.")
+        connection = self._connect()
+        try:
+            rows = connection.execute(
+                """
+                SELECT message_id, sender_id, text, sent_at, is_from_owner
+                FROM conversation_messages
+                WHERE provider = ? AND contact_id = ? AND sent_at <= ?
+                ORDER BY sent_at DESC, rowid DESC
+                LIMIT ?
+                """,
+                (provider, contact_id, at_or_before.isoformat(), limit),
             ).fetchall()
             return tuple(
                 ConversationMessage(
