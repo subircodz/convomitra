@@ -6,7 +6,7 @@ on:
       - "whatsapp-connector/**"
       - ".github/workflows/whatsapp-connector.yml"
   push:
-    branches: [main, feature/qr-linked-device-connector]
+    branches: [main, feature/qr-linked-device-connector, feature/history-learning-dashboard]
     paths:
       - "whatsapp-connector/**"
       - ".github/workflows/whatsapp-connector.yml"
