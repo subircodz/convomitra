@@ -13,6 +13,7 @@ _SENSITIVE_MARKERS = (
 )
 _EMAIL = re.compile(r"\b[\w.+-]+@[\w.-]+\.\w+\b")
 _PHONE = re.compile(r"(?<!\w)(?:\+?\d[\d .()-]{7,}\d)(?!\w)")
+_URL = re.compile(r"https?://\S+", re.IGNORECASE)
 
 
 def _is_safe_style_example(text: str) -> bool:
@@ -21,6 +22,9 @@ def _is_safe_style_example(text: str) -> bool:
         not any(marker in lowered for marker in _SENSITIVE_MARKERS)
         and _EMAIL.search(text) is None
         and _PHONE.search(text) is None
+        and _URL.search(text) is None
+        and "<media omitted>" not in lowered
+        and "file attached" not in lowered
     )
 
 
