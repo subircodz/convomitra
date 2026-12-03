@@ -188,6 +188,8 @@ The simulator uses a temporary SQLite database and a synthetic, explicitly appro
 
 You can select another Ollama model with `--model MODEL_NAME`, change the local endpoint with `--base-url URL`, or adjust the request timeout with `--timeout SECONDS`.
 
+For troubleshooting, add `--debug-llm`. When the engine rejects a model completion, the simulator prints the raw completion so you can inspect malformed JSON or missing fields. This option can display private conversation text; use it only in a private local session. It does not print the full prompt.
+
 This validates local model behavior and the provider-independent conversation engine only. It does not validate WhatsApp integration, actual delivery, or the quality of every supported language.
 
 ## Getting started
