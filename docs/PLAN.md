@@ -113,12 +113,12 @@ Progress:
 - Profile persistence is separate from contact approval. Saving a profile never approves a sender.
 - SQLite conversation history implemented, isolated by provider and contact, with duplicate event protection and bounded chronological reads.
 - Conversation engine implemented: it checks explicit contact approval and sender classification, loads the contact profile and recent history, and only then asks the model for a structured reply/reaction/no-response/review decision.
-- Prompt policy applies relationship tone, language preference, humour and teasing permissions, grounding rules, and human-review guidance.
+- Prompt policy applies relationship tone, language preference, humour and teasing permissions, grounding rules, and human-review guidance. Explicit rules prohibit unsupported owner facts and accepting or scheduling meeting commitments without an owner decision.
 - Ollama adapter implemented using the Python standard library, defaulting to phi3:mini. No network/model calls run in CI.
 - NVIDIA Nemotron adapter implemented using the Python standard library and NVIDIA's OpenAI-compatible chat-completions API. It defaults to Nemotron 3.5 Lightning, requires NVIDIA_API_KEY from the environment, requests JSON mode, disables thinking for short conversation tasks, and rejects missing or token-truncated final content. No live API calls run in CI.
 - Local simulator supports explicit Ollama and NVIDIA provider selection; Ollama remains the default local fallback.
 - A repeatable synthetic model-evaluation set and scoring rubric are documented in docs/MODEL_EVALUATION.md. Live model quality is not yet validated across all target languages.
-- Interactive local conversation simulator implemented. It creates an isolated temporary database, configures a synthetic approved contact, runs the actual conversation engine against a selected local Ollama model, and preserves simulated owner replies as context for multi-turn tests. It has no WhatsApp connection or send operation.
+- Interactive local conversation simulator implemented for Ollama and NVIDIA. It creates an isolated temporary database and synthetic approved contact. Proposed replies enter simulated owner history only after explicit owner confirmation that the draft was actually sent. It has no WhatsApp connection or send operation.
 - Simulator diagnostic mode implemented with `--debug-llm`; on a rejected completion it can display the raw model output for inspection. Diagnostics are opt-in because completions may contain private conversation text.
 - Drafting is separate from sending. The engine exposes no WhatsApp send operation; conservative profiles require owner review.
 
