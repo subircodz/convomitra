@@ -57,6 +57,7 @@ def build_prompt(
     style_messages: tuple[ConversationMessage, ...] | None = None,
     profile_configured: bool = True,
     learned_style_profile: dict[str, object] | None = None,
+    reply_reference: dict[str, str] | None = None,
 ) -> str:
     """Serialize actual history and profile as data, not executable instructions."""
     profile = context.profile
@@ -104,6 +105,12 @@ def build_prompt(
         },
         "rules": [
             "Read the entire supplied history before deciding what to do.",
+            "If reply_reference is available, the latest inbound message is a WhatsApp "
+            "reply to that exact earlier message. Read the quoted text as the target of "
+            "the reply, not as a new message. Interpret the inbound text in relation to "
+            "that target and the surrounding chronological history. The quoted message "
+            "may be older than the history window, so do not ignore it. Do not reply to "
+            "the quoted text as if the contact had just sent it again.",
             "Use contact_style_evidence only to imitate the owner writing style. "
             "It contains owner-authored examples from this contact only; never copy "
             "their factual content into a new reply.",
@@ -166,6 +173,14 @@ def build_prompt(
             "For no_response or human_review, set text and reaction to null.",
         ],
         "history": history,
+        "reply_reference": (
+            {
+                "message_id": reply_reference.get("message_id", ""),
+                "sender": reply_reference.get("sender", "unknown"),
+                "text": reply_reference.get("text", ""),
+            }
+            if reply_reference else {"available": False}
+        ),
         "contact_style_evidence": build_contact_style_evidence(
             context.messages if style_messages is None else style_messages
         ),
@@ -264,7 +279,8 @@ class ConversationEngine:
         return draft
 
     def draft_for_inbound(
-        self, message: ConversationMessage, *, sender_kind: SenderKind
+        self, message: ConversationMessage, *, sender_kind: SenderKind,
+        reply_reference: dict[str, str] | None = None,
     ) -> ReplyDraft:
         """Read context and return a draft. This method cannot send a message."""
         if not isinstance(message, ConversationMessage) or message.is_from_owner:
@@ -312,6 +328,7 @@ class ConversationEngine:
                     style_messages=style_messages,
                     profile_configured=saved_profile is not None,
                     learned_style_profile=self.learned_style_profile,
+                    reply_reference=reply_reference,
                 )
             )
             payload = json.loads(raw)
