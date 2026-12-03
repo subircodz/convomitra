@@ -116,6 +116,7 @@ Progress:
 - Prompt policy applies relationship tone, language preference, humour and teasing permissions, grounding rules, and human-review guidance.
 - Ollama adapter implemented using the Python standard library, defaulting to phi3:mini. No network/model calls run in CI.
 - Interactive local conversation simulator implemented. It creates an isolated temporary database, configures a synthetic approved contact, runs the actual conversation engine against a selected local Ollama model, and preserves simulated owner replies as context for multi-turn tests. It has no WhatsApp connection or send operation.
+- Simulator diagnostic mode implemented with `--debug-llm`; on a rejected completion it can display the raw model output for inspection. Diagnostics are opt-in because completions may contain private conversation text.
 - Drafting is separate from sending. The engine exposes no WhatsApp send operation; conservative profiles require owner review.
 
 Deliverables:
