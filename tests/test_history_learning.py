@@ -101,6 +101,27 @@ def test_sync_imports_only_enabled_private_candidates_and_is_idempotent(tmp_path
     assert reviews.is_reviewed("friend@s.whatsapp.net")
 
 
+
+def test_sync_can_exclude_the_live_trigger_message(tmp_path: Path) -> None:
+    connector = tmp_path / "whatsapp.sqlite3"
+    app = tmp_path / "app.sqlite3"
+    make_connector_db(connector)
+
+    result = sync_selected_history(
+        connector_database=connector,
+        application_database=app,
+        exclude_message_key="f3",
+    )
+
+    assert result.imported_messages == 2
+    rows = ConversationHistoryStore(app).get_recent(
+        provider="whatsapp-linked-device",
+        contact_id="friend@s.whatsapp.net",
+        limit=10,
+    )
+    assert [row.message_id for row in rows] == ["f1", "f2"]
+
+
 def test_inferred_profile_uses_only_owner_messages() -> None:
     messages = (
         ConversationMessage(
