@@ -126,6 +126,39 @@ function saveLidPnMappings(items: LIDMapping[]) {
     lidPnMappingUpsert.run({ lid: item.lid, pn: item.pn, updated_at: now });
   }
 }
+
+async function syncLidPnMappingsFromSession() {
+  if (!sock) return;
+
+  const lidMapping = sock.signalRepository.lidMapping;
+  const lidRows = db.prepare("SELECT jid FROM chats WHERE jid LIKE '%@lid' OR jid LIKE '%@hosted.lid'").all() as { jid: string }[];
+  const candidateRows = db.prepare("SELECT jid FROM candidates WHERE enabled=1").all() as { jid: string }[];
+
+  let recoveredFromLids: LIDMapping[] = [];
+  let resolvedFromCandidates: LIDMapping[] = [];
+
+  if (lidRows.length > 0) {
+    recoveredFromLids = (await lidMapping.getPNsForLIDs(lidRows.map(row => row.jid))) ?? [];
+  }
+  if (candidateRows.length > 0) {
+    resolvedFromCandidates = (await lidMapping.getLIDsForPNs(candidateRows.map(row => row.jid))) ?? [];
+  }
+
+  const uniqueMappings = new Map<string, LIDMapping>();
+  for (const mapping of [...recoveredFromLids, ...resolvedFromCandidates]) {
+    if (mapping.lid && mapping.pn) uniqueMappings.set(mapping.lid, mapping);
+  }
+
+  const mappings = [...uniqueMappings.values()];
+  if (mappings.length > 0) saveLidPnMappings(mappings);
+
+  console.log(
+    'LID mapping recovery complete: ' +
+    recoveredFromLids.length + ' recovered from existing chats, ' +
+    resolvedFromCandidates.length + ' resolved from enabled candidates, ' +
+    mappings.length + ' unique mappings stored.'
+  );
+}
 async function downloadIncomingMedia(message: WAMessage) {
   if (!sock || message.key.fromMe || !message.key.remoteJid || message.key.remoteJid.endsWith('@g.us')) return;
   const jid = message.key.remoteJid;
@@ -264,6 +297,9 @@ async function connect() {
       reconnecting = false;
       ownerJid = sock?.user?.id ?? '';
       console.log('WhatsApp linked-device session connected.');
+      void syncLidPnMappingsFromSession().catch(error => {
+        console.error('Could not recover LID-PN mappings from the existing session:', error);
+      });
     }
     if (update.connection === 'close') {
       connected = false;
@@ -300,6 +336,9 @@ async function connect() {
     });
     tx();
     console.log('History batch stored: ' + chats.length + ' chats, ' + contacts.length + ' contacts, ' + messages.length + ' messages, ' + lidPnMappings.length + ' LID-PN mappings.');
+    void syncLidPnMappingsFromSession().catch(error => {
+      console.error('Could not sync LID-PN mappings after history batch:', error);
+    });
   });
   sock.ev.on('lid-mapping.update', mapping => saveLidPnMappings([mapping]));
   sock.ev.on('contacts.upsert', saveContacts);
