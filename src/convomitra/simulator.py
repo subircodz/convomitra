@@ -162,7 +162,8 @@ def main() -> None:
     parser.add_argument(
         "--model",
         default=None,
-        help=(\n            "Model ID/name. Defaults to phi3:mini for Ollama or "
+        help=(
+        "Model ID/name. Defaults to phi3:mini for Ollama or "
             "Nemotron 3.5 Lightning for NVIDIA."
         ),
     )
