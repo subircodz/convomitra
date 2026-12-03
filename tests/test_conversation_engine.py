@@ -196,6 +196,8 @@ def test_prompt_includes_language_and_grounding_rules(tmp_path) -> None:
     assert '"language_preference": "auto"' in generator.prompts[0]
     assert "Assamese and Bengali are distinct languages." in generator.prompts[0]
     assert "Do not initiate a topic or send a follow-up." in generator.prompts[0]
+    assert "A meeting invitation or request for a future commitment must not be accepted" in generator.prompts[0]
+    assert "Do not guess, infer, or make up an answer." in generator.prompts[0]
 
 
 def test_duplicate_inbound_is_not_generated_twice(tmp_path) -> None:
