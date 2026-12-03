@@ -34,6 +34,20 @@ RELATIONSHIPS = {
 }
 
 
+class DiagnosticTextGenerator:
+    """Retain the last completion so opt-in simulator diagnostics can show it."""
+
+    def __init__(self, generator: TextGenerator) -> None:
+        self.generator = generator
+        self.last_response: str | None = None
+
+    def generate(self, prompt: str) -> str:
+        self.last_response = None
+        response = self.generator.generate(prompt)
+        self.last_response = response
+        return response
+
+
 def build_simulation_engine(
     database_path: str | Path,
     *,
@@ -56,7 +70,12 @@ def build_simulation_engine(
     )
 
 
-def run_chat(engine: ConversationEngine) -> None:
+def run_chat(
+    engine: ConversationEngine,
+    *,
+    diagnostic_generator: DiagnosticTextGenerator | None = None,
+    debug_llm: bool = False,
+) -> None:
     """Read synthetic inbound turns and print drafts without dispatching them."""
     contact_id = "local-simulator-contact"
     turn = 0
@@ -88,7 +107,15 @@ def run_chat(engine: ConversationEngine) -> None:
                 message, sender_kind=SenderKind.PERSONAL
             )
         except Exception as exc:
-            print(f"\nGeneration failed safely: {exc}\n")
+            print(f"\nGeneration failed safely: {exc}")
+            if debug_llm and diagnostic_generator is not None:
+                raw = diagnostic_generator.last_response
+                if raw is not None:
+                    print("Raw model response (debug):")
+                    print(raw)
+                else:
+                    print("No model completion was captured.")
+            print()
             continue
 
         print(f"\nDecision: {draft.action.value} | Status: {draft.status.value}")
@@ -133,6 +160,11 @@ def main() -> None:
     parser.add_argument(
         "--timeout", type=float, default=90.0, help="Ollama timeout in seconds"
     )
+    parser.add_argument(
+        "--debug-llm",
+        action="store_true",
+        help="Print the raw model completion when the conversation engine rejects it.",
+    )
     args = parser.parse_args()
 
     print("Choose a synthetic contact profile:")
@@ -142,20 +174,28 @@ def main() -> None:
     if choice not in RELATIONSHIPS:
         parser.error("Choose a profile from 1 to 5.")
     label, relationship = RELATIONSHIPS[choice]
-    generator = OllamaTextGenerator(
-        model=args.model,
-        base_url=args.base_url,
-        timeout_seconds=args.timeout,
+    diagnostic_generator = DiagnosticTextGenerator(
+        OllamaTextGenerator(
+            model=args.model,
+            base_url=args.base_url,
+            timeout_seconds=args.timeout,
+        )
     )
 
     with tempfile.TemporaryDirectory(prefix="convomitra-sim-") as temp_dir:
         engine = build_simulation_engine(
             Path(temp_dir) / "simulation.sqlite3",
             relationship=relationship,
-            generator=generator,
+            generator=diagnostic_generator,
         )
         print(f"\nProfile: {label} | Model: {args.model}")
-        run_chat(engine)
+        if args.debug_llm:
+            print("LLM diagnostics enabled. Raw completions may contain private conversation text.")
+        run_chat(
+            engine,
+            diagnostic_generator=diagnostic_generator,
+            debug_llm=args.debug_llm,
+        )
 
 
 if __name__ == "__main__":
