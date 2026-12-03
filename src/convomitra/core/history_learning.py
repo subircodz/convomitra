@@ -185,12 +185,23 @@ class StyleProfileReviewStore:
     def review(self, contact_id: str, *, status: str, overrides: dict[str, Any] | None = None) -> None:
         if status not in {"pending", "approved"}:
             raise ValueError("status must be pending or approved")
+        overrides = overrides or {}
+        allowed = {
+            "relationship": {"elder", "manager", "colleague", "friend", "close_friend", "family", "other"},
+            "tone": {"respectful", "professional", "friendly", "casual", "playful"},
+            "language": {"auto", "english", "hinglish", "romanised_bengali", "assamese", "romanised_assamese"},
+        }
+        if not isinstance(overrides, dict):
+            raise ValueError("overrides must be a JSON object")
+        for key, value in overrides.items():
+            if key not in allowed or value not in allowed[key]:
+                raise ValueError(f"Unsupported profile override: {key}")
         with sqlite3.connect(self.path) as db:
             cursor = db.execute("""
                 UPDATE contact_style_reviews
                 SET review_status=?, overrides_json=?, updated_at=?
                 WHERE contact_id=?
-            """, (status, json.dumps(overrides or {}, ensure_ascii=False), datetime.now(UTC).isoformat(), contact_id))
+            """, (status, json.dumps(overrides, ensure_ascii=False), datetime.now(UTC).isoformat(), contact_id))
             if cursor.rowcount != 1:
                 raise KeyError(contact_id)
 
