@@ -8,7 +8,7 @@ on:
       - "pyproject.toml"
       - ".github/workflows/python.yml"
   push:
-    branches: [main]
+    branches: [main, feature/qr-linked-device-connector]
     paths:
       - "src/convomitra/**"
       - "tests/**"
