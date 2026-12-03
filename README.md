@@ -347,3 +347,10 @@ An experimental Node.js sidecar now explores the QR-linked-device method used by
 This is an unofficial WhatsApp Web-compatible integration, not the official WhatsApp Business Platform. It is not ban-safe, and full history availability is not guaranteed. The connector is not yet wired into the Python conversation engine or dashboard, and autonomous sending is not enabled. See [WhatsApp Linked-Device Connector Investigation](docs/WHATSAPP_LINKED_DEVICE.md) and [the connector README](whatsapp-connector/README.md).
 
 To try the isolated connector, use Node.js 20+, then run npm install, npm run typecheck and npm start from whatsapp-connector/. Scan the QR using WhatsApp > Linked Devices. Start with a secondary/test account.
+
+
+## Overnight personal conversations and media
+
+The intended personal-conversation mode is deliberately small: an owner may select a larger candidate list, while the connector enforces a hard maximum of five distinct contacts per local day during the configured overnight window. The initial connector defaults to 02:30–07:30 Asia/Kolkata; the limit can be lowered but not raised above five.
+
+Media and voice notes are a required part of conversation understanding. The experimental connector now captures metadata for image, video, audio, document and sticker messages and downloads new media from selected private contacts into local storage with a seven-day default retention period. This is only the transport/storage layer. Actual image/video interpretation, voice transcription, document extraction and integration with Nemotron remain unfinished. See [Media and Voice Understanding](docs/MEDIA_UNDERSTANDING.md).
