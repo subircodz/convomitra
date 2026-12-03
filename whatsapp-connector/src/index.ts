@@ -629,6 +629,7 @@ const server = createServer(async (req, res) => {
       return sendJson(res, 200, { jid: parts[1], candidate: false, changed: result.changes > 0 });
     }
     if (parts.length === 3 && parts[0] === 'contacts' && parts[2] === 'auto-reply' && req.method === 'POST') {
+      if (parts[1].endsWith('@g.us') || parts[1].endsWith('@broadcast')) return sendJson(res, 403, { error: 'Group and broadcast contacts cannot have automatic replies enabled.' });
       const candidate = db.prepare('SELECT enabled FROM candidates WHERE jid=?').get(parts[1]) as { enabled: number } | undefined;
       if (!candidate || candidate.enabled !== 1) return sendJson(res, 403, { error: 'Select this private contact before enabling automatic replies.' });
       db.prepare('UPDATE candidates SET auto_reply_enabled=1 WHERE jid=?').run(parts[1]);
@@ -652,7 +653,7 @@ const server = createServer(async (req, res) => {
       const jid = typeof data.chatJid === 'string' ? data.chatJid : '';
       const text = typeof data.text === 'string' ? data.text.trim() : '';
       if (!jid || !text || text.length > 4096) return sendJson(res, 400, { error: 'chatJid and text (1-4096 characters) are required.' });
-      if (jid.endsWith('@g.us')) return sendJson(res, 403, { error: 'Group sending is disabled in this connector slice.' });
+      if (jid.endsWith('@g.us') || jid.endsWith('@broadcast')) return sendJson(res, 403, { error: 'Group and broadcast sending is disabled in this connector slice.' });
       const candidate = db.prepare('SELECT enabled,auto_reply_enabled FROM candidates WHERE jid=?').get(jid) as { enabled: number; auto_reply_enabled: number } | undefined;
       if (!candidate || candidate.enabled !== 1) return sendJson(res, 403, { error: 'Recipient is not an enabled contact candidate.' });
       if (candidate.auto_reply_enabled !== 1) return sendJson(res, 403, { error: 'Automatic replies are not enabled for this contact.' });
