@@ -169,9 +169,17 @@ class StyleProfileReviewStore:
                 VALUES (?, ?, '{}', 'pending', ?)
                 ON CONFLICT(contact_id) DO UPDATE SET
                     inferred_json=excluded.inferred_json,
-                    review_status='pending',
                     updated_at=excluded.updated_at
             """, (contact_id, json.dumps(profile, ensure_ascii=False), datetime.now(UTC).isoformat()))
+
+    def is_reviewed(self, contact_id: str) -> bool:
+        """Return True only after the owner explicitly approves this contact profile."""
+        with sqlite3.connect(self.path) as db:
+            row = db.execute(
+                "SELECT review_status FROM contact_style_reviews WHERE contact_id=?",
+                (contact_id,),
+            ).fetchone()
+        return row is not None and row[0] == "approved"
 
     def list_reviews(self) -> list[dict[str, Any]]:
         with sqlite3.connect(self.path) as db:
@@ -249,7 +257,6 @@ def sync_selected_history(
         imported = duplicates = skipped = owner_count = inbound_count = 0
         for candidate in candidates:
             contact_id = str(candidate["jid"])
-            approved.approve(contact_id)
             chat_jids = source.execute("""
                 SELECT jid FROM chats
                 WHERE jid=? AND is_group=0
@@ -298,6 +305,11 @@ def sync_selected_history(
                 provider=_PROVIDER, contact_id=contact_id, limit=None
             )
             reviews.save_inferred(contact_id, infer_style_profile(owner_messages))
+            # Candidate selection and history import do not constitute profile approval.
+            if reviews.is_reviewed(contact_id):
+                approved.approve(contact_id)
+            else:
+                approved.revoke(contact_id)
         return SyncResult(
             selected_contacts=len(candidates),
             imported_messages=imported,
