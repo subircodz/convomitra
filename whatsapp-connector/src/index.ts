@@ -341,6 +341,10 @@ async function requestLiveDraft(message: WAMessage) {
   ).get(contactJid) as { enabled: number } | undefined;
   if (!candidate || candidate.enabled !== 1) return;
 
+  console.log(
+    'CONVOMITRA processing inbound ' + remoteJid + ':' + messageId +
+    ' [' + textBody.trim() + '] for ' + contactJid
+  );
   try {
     const response = await fetch('http://127.0.0.1:8780/api/inbound', {
       method: 'POST',
