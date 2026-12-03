@@ -21,8 +21,9 @@ let activeEnd = process.env.CONVOMITRA_ACTIVE_END ?? '07:30';
 let scheduleEnabled = true;
 let operatingMode: 'manual' | 'automatic' | 'paused' = 'manual';
 const manualTakeoverPauseMs = 60 * 60 * 1000;
-// Keep provider dispatch hard-disabled until the full reply-generation and policy pipeline exists.
-const outboundDispatchEnabled = false;
+// Live sending requires two explicit environment settings and is restricted to one exact JID.
+const liveReplyContactJid = (process.env.CONVOMITRA_LIVE_REPLY_CONTACT_JID ?? '').trim();
+const outboundDispatchEnabled = process.env.CONVOMITRA_ENABLE_OUTBOUND_DISPATCH === 'true' && liveReplyContactJid.length > 0;
 const configuredContactLimit = Number(process.env.CONVOMITRA_MAX_NIGHTLY_CONTACTS ?? 5);
 const maxNightlyContacts = Number.isFinite(configuredContactLimit) ? Math.min(5, Math.max(1, Math.floor(configuredContactLimit))) : 5;
 const mediaRetentionDays = Math.max(1, Number(process.env.CONVOMITRA_MEDIA_RETENTION_DAYS ?? 7));
@@ -377,7 +378,21 @@ async function requestLiveDraft(message: WAMessage) {
     }
     if (result.status === 'ready' && result.action === 'reply' && typeof result.text === 'string') {
       console.log('CONVOMITRA draft for approved contact ' + contactJid + ': ' + result.text);
-      console.log('Draft only. WhatsApp delivery remains disabled.');
+      if (outboundDispatchEnabled && contactJid === liveReplyContactJid) {
+        const delivery = await fetch('http://' + host + ':' + port + '/messages', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chatJid: contactJid, text: result.text })
+        });
+        const deliveryResult = await delivery.json() as Record<string, unknown>;
+        if (delivery.ok && deliveryResult.accepted === true) {
+          console.log('CONVOMITRA sent one reply to the configured single contact.');
+        } else {
+          console.warn('CONVOMITRA kept the reply unsent:', deliveryResult.error ?? delivery.status);
+        }
+      } else {
+        console.log('Draft only. Outbound delivery is not enabled for this contact.');
+      }
     } else {
       console.log('CONVOMITRA did not prepare an automatic reply:', result.status, result.reason ?? result.action ?? '');
     }
@@ -636,6 +651,7 @@ const server = createServer(async (req, res) => {
       const text = typeof data.text === 'string' ? data.text.trim() : '';
       if (!jid || !text || text.length > 4096) return sendJson(res, 400, { error: 'chatJid and text (1-4096 characters) are required.' });
       if (jid.endsWith('@g.us')) return sendJson(res, 403, { error: 'Group sending is disabled in this connector slice.' });
+      if (!liveReplyContactJid || jid !== liveReplyContactJid) return sendJson(res, 403, { error: 'Recipient is not the single explicitly configured live-reply contact.' });
       const candidate = db.prepare('SELECT enabled FROM candidates WHERE jid=?').get(jid) as { enabled: number } | undefined;
       if (!candidate || candidate.enabled !== 1) return sendJson(res, 403, { error: 'Recipient is not an enabled auto-reply candidate.' });
       const pausedUntil = getManualPause(jid);
