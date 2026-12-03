@@ -52,6 +52,7 @@ def test_style_evidence_without_owner_messages_is_explicitly_empty() -> None:
     assert evidence["evidence_level"] == "none"
     assert evidence["owner_message_examples"] == []
 
+
 def test_prompt_context_can_include_only_this_contact_owner_style_examples() -> None:
     from convomitra.core.communication import (
         ContactCommunicationProfile,
