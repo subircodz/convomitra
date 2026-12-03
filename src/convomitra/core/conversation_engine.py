@@ -17,6 +17,7 @@ from convomitra.core.draft_safety import validate_reply_draft
 from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.conversation_history import ConversationHistoryStore
 from convomitra.core.validation import require_non_empty_string
+from convomitra.core.style_context import build_contact_style_evidence
 from convomitra.llm.protocol import TextGenerator
 
 
@@ -109,6 +110,7 @@ def build_prompt(context: ConversationContext) -> str:
             "For no_response or human_review, set text and reaction to null.",
         ],
         "history": history,
+        "contact_style_evidence": build_contact_style_evidence(context.messages),
     }
     return (
         "You are CONVOMITRA, a private communication drafting engine. "
