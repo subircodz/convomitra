@@ -82,6 +82,29 @@ def test_engine_reads_history_and_manager_profile_before_generation(tmp_path) ->
     assert draft.text is None
 
 
+def test_whatsapp_reply_reference_is_explicitly_included_in_prompt(tmp_path) -> None:
+    engine, generator = setup_engine(
+        tmp_path,
+        {"action": "reply", "text": "Oh, I meant that earlier message.", "reaction": None},
+        relationship=Relationship.CLOSE_FRIEND,
+    )
+    result = engine.draft_for_inbound(
+        make_message("reply-event", "contact-1", "No, I meant the other one.", 2),
+        sender_kind=SenderKind.PERSONAL,
+        reply_reference={
+            "message_id": "old-owner-message",
+            "sender": "owner",
+            "text": "Are you coming tomorrow?",
+        },
+    )
+    prompt = generator.prompts[0]
+    assert '"message_id": "old-owner-message"' in prompt
+    assert '"sender": "owner"' in prompt
+    assert '"text": "Are you coming tomorrow?"' in prompt
+    assert "latest inbound message is a WhatsApp reply" in prompt
+    assert result.status is DraftStatus.READY
+
+
 def test_friend_profile_controls_playfulness_and_elder_profile_blocks_it(tmp_path) -> None:
     engine, generator = setup_engine(
         tmp_path, {"action": "reply", "text": "Haha, you are impossible!", "reaction": None},
