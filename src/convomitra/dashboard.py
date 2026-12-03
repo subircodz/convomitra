@@ -9,6 +9,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import unquote
 from urllib.request import Request, urlopen
 
+from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.history_learning import StyleProfileReviewStore, sync_selected_history
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -142,8 +143,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             prefix = "/api/contacts/"
             suffix = "/candidate"
             if self.path.startswith(prefix) and self.path.endswith(suffix):
-                jid = self.path[len(prefix):-len(suffix)].strip("/")
+                jid = unquote(self.path[len(prefix):-len(suffix)].strip("/"))
                 connector_request("/contacts/" + jid + "/candidate", method="DELETE")
+                ApprovedContactStore(APP_DB).revoke(jid)
                 return self._json(200, {"candidate": False, "jid": jid})
             self._json(404, {"error": "Not found."})
         except Exception as exc:
