@@ -7,7 +7,11 @@ import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from convomitra.core.communication import ConversationMessage, Relationship
+from convomitra.core.communication import (
+    ContactCommunicationProfile,
+    ConversationMessage,
+    Relationship,
+)
 from convomitra.core.contact_policy import SenderKind
 from convomitra.core.contact_profiles import ContactProfileStore
 from convomitra.core.contacts import ApprovedContactStore
@@ -18,6 +22,7 @@ from convomitra.core.conversation_engine import (
 )
 from convomitra.core.conversation_history import ConversationHistoryStore
 from convomitra.llm.ollama import OllamaTextGenerator
+from convomitra.llm.protocol import TextGenerator
 
 
 RELATIONSHIPS = {
@@ -33,18 +38,14 @@ def build_simulation_engine(
     database_path: str | Path,
     *,
     relationship: Relationship,
-    generator: object,
+    generator: TextGenerator,
 ) -> ConversationEngine:
     """Build an isolated engine with one explicitly approved synthetic contact."""
     contact_id = "local-simulator-contact"
     approved = ApprovedContactStore(database_path)
     approved.approve(contact_id)
     profiles = ContactProfileStore(database_path)
-    profiles.save(
-        __import__(
-            "convomitra.core.communication", fromlist=["ContactCommunicationProfile"]
-        ).ContactCommunicationProfile.for_relationship(contact_id, relationship)
-    )
+    profiles.save(ContactCommunicationProfile.for_relationship(contact_id, relationship))
     history = ConversationHistoryStore(database_path)
     return ConversationEngine(
         provider="local-simulator",
