@@ -3,22 +3,25 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote
-from datetime import UTC, datetime
 from urllib.request import Request, urlopen
 
 from convomitra.core.communication import (
-    CommunicationTone, ContactCommunicationProfile, LanguagePreference, Relationship,
+    CommunicationTone,
+    ContactCommunicationProfile,
     ConversationMessage,
+    LanguagePreference,
+    Relationship,
 )
-from convomitra.core.contact_profiles import ContactProfileStore
 from convomitra.core.contact_policy import SenderKind
+from convomitra.core.contact_profiles import ContactProfileStore
+from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.conversation_engine import ConversationEngine
 from convomitra.core.conversation_history import ConversationHistoryStore
-from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.history_learning import StyleProfileReviewStore, sync_selected_history
 from convomitra.llm.ollama import OllamaTextGenerator
 
