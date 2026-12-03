@@ -15,36 +15,36 @@ class DraftSafetyResult:
 
 
 def _normalise(value: str) -> str:
-    return " ".join(re.findall(r"\\w+", value.casefold()))
+    return " ".join(re.findall(r"\w+", value.casefold()))
 
 
 # These patterns intentionally cover a small, explicit set of common phrasings.
 # Unknown or unsupported language patterns are not claimed to be detected.
 _OWNER_STATE_QUESTIONS = (
-    r"\\bwhat are you doing\\b",
-    r"\\bwhere are you\\b",
-    r"\\bare you (?:at|in) (?:the )?(?:office|home|work)\\b",
-    r"\\bare you free\\b",
-    r"\\bki koro\\b",
-    r"\\bkothay acho\\b",
-    r"\\bkothay achis\\b",
-    r"\\boffice a niki\\b",
-    r"\\bbasay niki\\b",
+    r"\bwhat are you doing\b",
+    r"\bwhere are you\b",
+    r"\bare you (?:at|in) (?:the )?(?:office|home|work)\b",
+    r"\bare you free\b",
+    r"\bki koro\b",
+    r"\bkothay acho\b",
+    r"\bkothay achis\b",
+    r"\boffice a niki\b",
+    r"\bbasay niki\b",
 )
 _MEETING_REQUESTS = (
-    r"\\bmeet (?:me )?(?:tomorrow|today|later)\\b",
-    r"\\bcan we meet\\b",
-    r"\\bshall we meet\\b",
-    r"\\bkalke dekha korbi\\b",
-    r"\\bkal dekha korbi\\b",
-    r"\\bdekha korbi\\b",
-    r"\\bdekha korbo\\b",
+    r"\bmeet (?:me )?(?:tomorrow|today|later)\b",
+    r"\bcan we meet\b",
+    r"\bshall we meet\b",
+    r"\bkalke dekha korbi\b",
+    r"\bkal dekha korbi\b",
+    r"\bdekha korbi\b",
+    r"\bdekha korbo\b",
 )
 _UNSUPPORTED_OWNER_CLAIMS = (
-    r"\\b(?:i am|i'm|im) (?:at |in |going |working |free|busy|available|fine|good|okay)\\b",
-    r"\\b(?:i will|i'll) (?:meet|come|go|call|visit|share|send)\\b",
-    r"\\b(?:office a achi|office e achi|ami office e|ami bari te|ami bhalo achi)\\b",
-    r"\\b(?:ami|aami) (?:jabo|ashbo|dekha korbo|free achi)\\b",
+    r"\b(?:i am|i'm|im) (?:at |in |going |working |free|busy|available|fine|good|okay)\b",
+    r"\b(?:i will|i'll) (?:meet|come|go|call|visit|share|send)\b",
+    r"\b(?:office a achi|office e achi|ami office e|ami bari te|ami bhalo achi)\b",
+    r"\b(?:ami|aami) (?:jabo|ashbo|dekha korbo|free achi)\b",
 )
 
 
