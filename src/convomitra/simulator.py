@@ -8,9 +8,34 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from convomitra.core.communication import (
-    ContactCommunicationProfile,
     ConversationMessage,
-    Relationship,
+)
+from convomitra.core.contact_policy import SenderKind
+from convomitra.core.contact_profiles import ContactProfileStore
+from convomitra.core.contacts import ApprovedContactStore
+from convomitra.core.conversation_engine import (
+    ConversationEngine,
+    DraftAction,
+    DraftStatus,
+)
+from convomitra.core.conversation_history import ConversationHistoryStore
+from convomitra.llm.nvidia import (
+    DEFAULT_NVIDIA_MODEL,
+    NvidiaNemotronTextGenerator,
+)
+from convomitra.llm.ollama import OllamaTextGenerator
+
+"Interactive local conversation simulator. It never connects to a messaging provider."""
+
+from __future__ import annotations
+
+import argparse
+import uuid
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from convomitra.core.communication import (
+    ConversationMessage,
 )
 from convomitra.core.contact_policy import SenderKind
 from convomitra.core.contact_profiles import ContactProfileStore
@@ -53,14 +78,12 @@ class DiagnosticTextGenerator:
 def build_simulation_engine(
     database_path: str | Path,
     *,
-    relationship: Relationship,
     generator,
     contact_id: str = "local-simulator-contact",
 ) -> ConversationEngine:
     """Build an engine for a contact already present in the candidate allowlist."""
     approved = ApprovedContactStore(database_path)
     profiles = ContactProfileStore(database_path)
-    profiles.save(ContactCommunicationProfile.for_relationship(contact_id, relationship))
     history = ConversationHistoryStore(database_path)
     return ConversationEngine(
         provider="local",
@@ -241,49 +264,4 @@ def main() -> None:
     if not candidate_store.is_approved(args.contact_id):
         parser.error("This contact is not a candidate. Add it first with --add-candidate CONTACT_ID.")
 
-    print("Choose a test contact profile:")
-    for key, (label, _) in RELATIONSHIPS.items():
-        print(f"  {key}. {label}")
-    choice = input("Profile [1-5]: ").strip()
-    if choice not in RELATIONSHIPS:
-        parser.error("Choose a profile from 1 to 5.")
-    label, relationship = RELATIONSHIPS[choice]
 
-    if args.provider == "nvidia":
-        model = args.model or DEFAULT_NVIDIA_MODEL
-        generator = NvidiaNemotronTextGenerator(
-            model=model,
-            base_url=args.base_url or "https://integrate.api.nvidia.com/v1",
-            timeout_seconds=args.timeout or 120.0,
-            enable_thinking=False,
-        )
-        print("NVIDIA conversational mode: thinking disabled; JSON output enforced.")
-    else:
-        model = args.model or "phi3:mini"
-        generator = OllamaTextGenerator(
-            model=model,
-            base_url=args.base_url or "http://127.0.0.1:11434",
-            timeout_seconds=args.timeout or 90.0,
-        )
-
-    diagnostic_generator = DiagnosticTextGenerator(generator)
-    engine = build_simulation_engine(
-        args.database,
-        relationship=relationship,
-        generator=diagnostic_generator,
-        contact_id=args.contact_id,
-    )
-    print(f"\nProfile: {label} | Contact: {args.contact_id} | Provider: {args.provider} | Model: {model}")
-    print(f"History database: {args.database}")
-    if args.debug_llm:
-        print("LLM diagnostics enabled. Raw completions may contain private conversation text.")
-    run_chat(
-        engine,
-        diagnostic_generator=diagnostic_generator,
-        debug_llm=args.debug_llm,
-        contact_id=args.contact_id,
-    )
-
-
-if __name__ == "__main__":
-    main()
