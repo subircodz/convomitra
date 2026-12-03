@@ -185,3 +185,10 @@ The official WhatsApp Business Platform, Coexistence, and unofficial linked-devi
 The first implementation should contain only provider-independent domain types and deterministic policy functions. It should not import FastAPI, an ORM, Ollama, or WhatsApp libraries.
 
 Those dependencies can be introduced later behind interfaces when their need and integration path are established.
+
+
+### Deterministic draft safety layer
+
+After structured model output is parsed, reply drafts pass through `core/draft_safety.py` before receiving `READY` status. The first implementation routes recognized owner activity/location questions and meeting requests to human review, blocks selected unsupported first-person state or commitment claims, and flags exact copies of contact-authored messages. It uses explicit lexical patterns and normalized exact-match comparison. It is deliberately provider-independent, deterministic, and testable without a model or network.
+
+Limitations: the current patterns cover only selected English and Romanised Bengali phrasings. They do not establish broad Assamese, Bengali, Hinglish, or English semantic understanding. Paraphrased hallucinations and unsupported claims outside the patterns may still pass. A passing check is not a truth guarantee; this layer must be expanded and evaluated before any dispatch integration.
