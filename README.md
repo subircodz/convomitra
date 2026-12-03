@@ -8,7 +8,7 @@
 
 CONVOMITRA is a planned self-hosted AI-powered personal communication assistant for WhatsApp. It is being designed to help a person manage selected conversations with configurable rules, contact controls, language-aware responses, and clear safeguards.
 
-> **Project status:** Early development. Provider-independent policy, state, safety, and delivery-recovery components are being implemented and tested. The WhatsApp adapter and dashboard are not production-ready. A provider-independent conversation engine, SQLite history store, optional Ollama adapter, and isolated local conversation simulator are implemented, but no live WhatsApp history source or automatic sending is connected. Feature descriptions below distinguish implemented core components from planned end-to-end capabilities.
+> **Project status:** Early development. An experimental QR-linked connector, local history importer, contact-isolated style-profile analyser, and loopback-only dashboard are now implemented on the history-learning feature branch. QR pairing and real WhatsApp history availability still require device testing. The dashboard does not send messages, and inferred style overrides are not yet connected to live prompt generation. Feature descriptions below distinguish tested components from unverified end-to-end behavior.
 
 ## What is CONVOMITRA?
 
@@ -57,7 +57,7 @@ Design direction:
 - Accessible contrast, readable typography, and restrained motion.
 - No WhatsApp logo, copied iconography, or misleading implication of Meta affiliation.
 
-The dashboard is a design requirement, not an implemented feature yet.
+An initial working dashboard for connector status, explicit contact selection, history import, and style-profile review is implemented. The broader dashboard controls remain planned.
 
 ### 3. Personal contact assistant
 
@@ -97,7 +97,7 @@ The WhatsApp Business App and the official Cloud API also have different capabil
 
 Unofficial WhatsApp Web or linked-device automation may introduce account, privacy, reliability, and terms-of-service risks. No integration can honestly be described as ban-proof or risk-free. CONVOMITRA will document integration limitations and will not implement techniques intended to evade platform anti-abuse systems.
 
-**The WhatsApp connector has not yet been finalized.** Do not assume that group monitoring or automated replies are currently working.
+**The QR-linked connector is experimental.** Pairing and available-history behavior must be tested on the owner's device. Group monitoring and autonomous personal replies are not enabled end to end.
 
 ## Dashboard design
 
@@ -151,7 +151,7 @@ This project is in active core development. Deterministic policy, persistence, o
 | Conversation drafting and contact-style evidence | Implemented with SQLite history, relationship-aware prompts, bounded owner-authored examples from the same contact, Ollama adapter, and experimental NVIDIA Nemotron adapter; not connected to WhatsApp |
 | Contact communication profiles and bounded context models | Implemented and tested; history persistence and model prompt integration now implemented |
 | Language generation and automatic language detection | Ollama and NVIDIA adapters plus simulator implemented; language quality, automatic detection, and code-switching validation pending. Repeatable synthetic evaluation protocol documented |
-| Dashboard | Design direction documented, implementation not started |
+| Dashboard | Initial local dashboard implemented for connector status, candidate selection, history import, and profile review; full configuration/activity UI remains planned |
 | Audit logging and emergency stop | Implemented in the provider-independent core and tested |
 | Outbound delivery state and conservative retry controls | Implemented in the provider-independent core and tested; not yet connected to a provider |
 | Automated tests | Established; current CI checks run tests and Ruff |
@@ -344,7 +344,7 @@ The owner does **not** manually create or maintain a profile for every contact. 
 
 An experimental Node.js sidecar now explores the QR-linked-device method used by Periskope. It requests available history sync, stores contacts/chats/messages locally, and exposes a local authenticated API for contact selection and conversation retrieval. The connector uses the published @periskope/baileys package.
 
-This is an unofficial WhatsApp Web-compatible integration, not the official WhatsApp Business Platform. It is not ban-safe, and full history availability is not guaranteed. The connector is not yet wired into the Python conversation engine or dashboard, and autonomous sending is not enabled. See [WhatsApp Linked-Device Connector Investigation](docs/WHATSAPP_LINKED_DEVICE.md) and [the connector README](whatsapp-connector/README.md).
+This is an unofficial WhatsApp Web-compatible integration, not the official WhatsApp Business Platform. It is not ban-safe, and full history availability is not guaranteed. The connector is now exposed in the first local dashboard for candidate selection and history import. Imported history is stored in the Python conversation database, but the live connector event stream is not yet wired into the conversation engine and autonomous sending is not enabled. See [WhatsApp Linked-Device Connector Investigation](docs/WHATSAPP_LINKED_DEVICE.md) and [the connector README](whatsapp-connector/README.md).
 
 To try the isolated connector, use Node.js 20+, then run npm install, npm run typecheck and npm start from whatsapp-connector/. Scan the QR using WhatsApp > Linked Devices. Start with a secondary/test account.
 
@@ -354,3 +354,35 @@ To try the isolated connector, use Node.js 20+, then run npm install, npm run ty
 The intended personal-conversation mode is deliberately small: an owner may select a larger candidate list, while the connector enforces a hard maximum of five distinct contacts per local day during the configured overnight window. The initial connector defaults to 02:30–07:30 Asia/Kolkata; the limit can be lowered but not raised above five.
 
 Media and voice notes are a required part of conversation understanding. The experimental connector now captures metadata for image, video, audio, document and sticker messages and downloads new media from selected private contacts into local storage with a seven-day default retention period. This is only the transport/storage layer. An opt-in Python processor now supports image description/OCR, voice transcription through a separately deployed speech endpoint, MP4 frame/audio extraction and PDF text/scanned-page processing. Cloud media is disabled by default. The processor is not yet wired end-to-end to connector message events or automatic replies; see [Media and Voice Understanding](docs/MEDIA_UNDERSTANDING.md).
+
+
+## Local history-learning dashboard
+
+The first dashboard slice is available on the feature/history-learning-dashboard branch. It provides a responsive local UI to:
+- view connector connection and overnight-limit status;
+- inspect synced contacts and explicitly select or revoke candidates;
+- import available history only for enabled private-contact candidates;
+- deduplicate repeated imports while preserving sender direction and timestamps;
+- inspect contact-isolated writing-style observations based only on your sent messages;
+- save owner-reviewed relationship, tone, and language overrides.
+
+Install and start from the repository root:
+
+    python -m pip install -e ".[dev]"
+
+In terminal 1, start the experimental connector:
+
+    cd whatsapp-connector
+    npm install
+    npm run typecheck
+    npm start
+
+After pairing WhatsApp while you are available, return to the repository root in terminal 2 and start the dashboard:
+
+    python -m convomitra.dashboard
+
+Open http://127.0.0.1:8780. The dashboard binds only to 127.0.0.1 and reads the connector API token from its local ignored .data folder. Do not expose this dashboard port to the internet or a public network.
+
+The default Python application database is ~/.local/share/convomitra/convomitra.sqlite3. Set CONVOMITRA_APP_DB if you want to use a different database. See docs/HISTORY_IMPORT_AND_STYLE_REVIEW.md for the data flow, environment variables, and limitations.
+
+**Important:** WhatsApp history sync is best-effort. The dashboard can import only what the connector actually stored. The importer does not recover unavailable history or historical media. Language observations are heuristics; ambiguous Bengali/Assamese script is labelled as ambiguous rather than guessed. The dashboard does not send messages, and saved profile overrides are not yet used by the live conversation engine.
