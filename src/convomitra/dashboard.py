@@ -96,7 +96,7 @@ def sync_reviewed_contact_profiles() -> None:
 
 def build_live_text_generator():
     """Select the live model provider from environment configuration."""
-    provider = os.environ.get("CONVOMITRA_LLM_PROVIDER", "ollama").strip().lower()
+    provider = os.environ.get("CONVOMITRA_LLM_PROVIDER", "nvidia").strip().lower()
     if provider == "ollama":
         return OllamaTextGenerator(
             model=os.environ.get("CONVOMITRA_OLLAMA_MODEL", "phi3:mini"),
