@@ -12,6 +12,10 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import unquote
 from urllib.request import Request, urlopen
 
+from convomitra.config import load_project_environment
+
+load_project_environment()
+
 from convomitra.core.communication import (
     CommunicationTone,
     ContactCommunicationProfile,
