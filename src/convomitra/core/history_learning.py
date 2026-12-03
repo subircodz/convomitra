@@ -295,7 +295,7 @@ def sync_selected_history(
                 else:
                     duplicates += 1
             owner_messages = history.get_recent_owner_messages(
-                provider=_PROVIDER, contact_id=contact_id, limit=1000
+                provider=_PROVIDER, contact_id=contact_id, limit=None
             )
             reviews.save_inferred(contact_id, infer_style_profile(owner_messages))
         return SyncResult(
