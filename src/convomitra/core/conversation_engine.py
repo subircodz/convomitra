@@ -53,6 +53,7 @@ def build_prompt(
     context: ConversationContext,
     *,
     style_messages: tuple[ConversationMessage, ...] | None = None,
+    profile_configured: bool = True,
 ) -> str:
     """Serialize actual history and profile as data, not executable instructions."""
     profile = context.profile
@@ -66,11 +67,12 @@ def build_prompt(
     ]
     policy = {
         "task": "Understand the conversation history, then decide the next appropriate action.",
-        "relationship": profile.relationship.value,
-        "tone": profile.tone.value,
+        "profile_configured": profile_configured,
+        "relationship": profile.relationship.value if profile_configured else "infer_from_same_contact_history",
+        "tone": profile.tone.value if profile_configured else "infer_from_owner_style_examples",
         "language_preference": profile.language.value,
-        "allow_humour": profile.allow_humour,
-        "allow_teasing": profile.allow_teasing,
+        "allow_humour": profile.allow_humour if profile_configured else "infer_only_when_repeated_owner_examples_support_it",
+        "allow_teasing": profile.allow_teasing if profile_configured else "infer_only_when_repeated_owner_examples_support_it",
         "allow_reactions": profile.allow_reactions,
         "autonomy": profile.autonomy.value,
         "owner_instructions": profile.special_instructions,
@@ -97,8 +99,7 @@ def build_prompt(
             "owner-authored messages in the supplied history.",
             "Do not initiate a topic or send a follow-up. Respond only to the latest inbound "
             "message when appropriate.",
-            "Respect the configured relationship and tone. Never use humour or teasing "
-            "unless explicitly permitted.",
+            "Respect configured relationship and tone when a profile exists. If no profile exists, infer the relationship and tone only from this contact history and the owner-authored examples; use neutral respectful language if evidence is weak. Humour and teasing may be used only when repeated owner-authored examples to this same contact clearly demonstrate that style.",
             "Use respectful language for elders and professional language for managers.",
             "For sensitive, serious, ambiguous, or personally consequential topics, "
             "choose human_review.",
@@ -175,7 +176,8 @@ class ConversationEngine:
                 contact_id, message.message_id, DraftAction.NO_RESPONSE,
                 DraftStatus.SKIPPED, reason="duplicate_inbound_message",
             )
-        profile = self.profiles.get_or_default(contact_id)
+        saved_profile = self.profiles.get(contact_id)
+        profile = saved_profile or self.profiles.get_or_default(contact_id)
         messages = self.history.get_recent(
             provider=self.provider, contact_id=contact_id,
             limit=self.max_history_messages,
@@ -189,7 +191,11 @@ class ConversationEngine:
                 provider=self.provider, contact_id=contact_id, limit=20
             )
             raw = self.generator.generate(
-                build_prompt(context, style_messages=style_messages)
+                build_prompt(
+                    context,
+                    style_messages=style_messages,
+                    profile_configured=saved_profile is not None,
+                )
             )
             payload = json.loads(raw)
         except Exception as exc:
