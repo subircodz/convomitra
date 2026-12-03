@@ -21,7 +21,7 @@ This is deterministic heuristic analysis, not model training. It cannot reliably
 
 Relationship is deliberately not inferred automatically. A message style alone cannot prove whether someone is an elder, manager, colleague, friend, or family member.
 
-Inferred evidence and owner overrides are stored separately. Re-running analysis refreshes the inferred evidence and returns the review state to pending; it does not silently erase stored overrides. The owner can review and save relationship, tone, and language overrides in the dashboard.
+Inferred evidence and owner overrides are stored separately. Re-running analysis refreshes inferred evidence while preserving the owner's review state and overrides. The owner can review and save relationship, tone, and language overrides in the dashboard.
 
 ## Start the dashboard
 
@@ -42,7 +42,7 @@ In another terminal, from the repository root:
 
     python -m convomitra.dashboard
 
-Open http://127.0.0.1:8780. The dashboard binds to loopback only. It reads the connector token locally and never displays it. Select contacts, then click "Sync history & analyse selected". Only selected private candidates are imported.
+Open http://127.0.0.1:8780. The dashboard binds to loopback only. It reads the connector token locally and never displays it. Select contacts, then click "Sync history & analyse selected". Only selected private candidates are imported. For live text drafting, keep this dashboard running and ensure the configured local Ollama model is available.
 
 Paths can be overridden with:
 - CONVOMITRA_CONNECTOR_DB
