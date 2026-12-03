@@ -52,3 +52,18 @@ Synced contacts are not automatically authorised. Candidate selection is explici
 This is an unofficial linked-device integration. WhatsApp may restrict accounts using unofficial clients or automation. Test with a secondary account first, review current WhatsApp terms, and do not use for bulk or unsolicited messaging. No ban-proof guarantee exists.
 
 The local database contains private chat text. Protect the device, disk, database and auth directory. Delete .data/ to remove the local connector database and linked-device session; pairing will then be required again.
+
+
+## Overnight contact limit
+
+The connector enforces a maximum of five distinct candidate contacts per local calendar day. It can be lowered with `CONVOMITRA_MAX_NIGHTLY_CONTACTS`, but values above five are clamped to five. A contact is counted when the connector reserves its first outbound attempt that day; failed/ambiguous attempts still consume that contact slot. Further messages to the same contact do not consume another distinct-contact slot.
+
+The send endpoint also enforces the configured overnight window. Defaults:
+
+- `CONVOMITRA_TIMEZONE=Asia/Kolkata`
+- `CONVOMITRA_ACTIVE_START=02:30`
+- `CONVOMITRA_ACTIVE_END=07:30`
+- `CONVOMITRA_MAX_NIGHTLY_CONTACTS=5`
+- `CONVOMITRA_MEDIA_RETENTION_DAYS=7`
+
+This limit is independent of the size of the candidate list. You may select 15–20 candidates while the connector can contact at most five distinct people in one local day.
