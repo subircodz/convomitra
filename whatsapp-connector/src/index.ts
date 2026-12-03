@@ -347,7 +347,7 @@ async function requestLiveDraft(message: WAMessage) {
     : (node.extendedTextMessage?.text ?? '');
   if (typeof textBody !== 'string' || !textBody.trim()) return;
 
-  const mapping = remoteJid.endsWith('@lid')
+  const mapping = (remoteJid.endsWith('@lid') || remoteJid.endsWith('@hosted.lid'))
     ? db.prepare('SELECT pn FROM lid_pn_mappings WHERE lid=?').get(remoteJid) as { pn: string } | undefined
     : undefined;
   const contactJid = mapping?.pn ?? remoteJid;
