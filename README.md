@@ -184,6 +184,14 @@ You can test the real conversation engine without another person messaging you a
 
 4. Choose a synthetic contact profile and type messages at the prompt. Type `/exit` to stop.
 
+Historical WhatsApp text exports can be imported for one candidate contact after you explicitly map the two author labels. Preview first, then repeat without `--dry-run` to confirm the import:
+
+   ```bash
+   python -m convomitra.import_whatsapp --file "/path/to/WhatsApp Chat.txt" --database ~/.local/share/convomitra/simulator.sqlite3 --contact-id friend-1 --owner-name "Your export name" --contact-name "Friend's export name" --dry-run
+   ```
+
+   Remove `--dry-run` to see the same counts and confirm before writing messages to the local database. The importer skips unknown author labels and never guesses which side is yours. The default date format is day/month/year; use `--date-format` if your export uses another order. Imported text remains local until a hosted model is used; sending prompts to NVIDIA means the relevant conversation context is processed by NVIDIA.
+
 The simulator uses a persistent SQLite database at `~/.local/share/convomitra/simulator.sqlite3` by default. You can add candidate contact IDs, list them, and revoke them without creating manual communication profiles. For example:
 
    ```bash
