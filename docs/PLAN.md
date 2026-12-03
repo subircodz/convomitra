@@ -215,3 +215,10 @@ Acceptance criteria:
 - Update this plan and README.md whenever a development phase, feature scope, or project status changes.
 - Never mark a feature complete based only on a successful mock or placeholder.
 - Do not reuse Cupid's runtime or configuration.
+
+
+Safety progress:
+- Added a provider-independent deterministic post-generation check. Known owner-state questions and meeting requests require human review even when the model proposes an answer.
+- Added checks for selected unsupported first-person claims and exact repetition of contact-authored messages.
+- Added unit tests for the observed Nemotron failure patterns and a safe non-commitment reply.
+- This is a conservative initial lexical layer, not complete semantic or multilingual fact verification. Passing the checks is not proof of truth, and no automatic WhatsApp dispatch is enabled.
