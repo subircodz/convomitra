@@ -63,7 +63,7 @@ def build_simulation_engine(
     profiles.save(ContactCommunicationProfile.for_relationship(contact_id, relationship))
     history = ConversationHistoryStore(database_path)
     return ConversationEngine(
-        provider="local-simulator",
+        provider="local",
         approved_contacts=approved,
         profiles=profiles,
         history=history,
@@ -96,7 +96,7 @@ def run_chat(
         message_id = f"sim-inbound-{uuid.uuid4().hex}"
         now = datetime.now(UTC)
         previous = engine.history.get_recent(
-            provider="local-simulator", contact_id=contact_id, limit=1
+            provider="local", contact_id=contact_id, limit=1
         )
         if previous and now <= previous[-1].sent_at:
             now = previous[-1].sent_at + timedelta(microseconds=1)
@@ -152,7 +152,7 @@ def run_chat(
                     is_from_owner=True,
                 )
                 engine.history.add_message(
-                    provider="local-simulator",
+                    provider="local",
                     contact_id=contact_id,
                     message=owner_message,
                 )
