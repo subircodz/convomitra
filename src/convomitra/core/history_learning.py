@@ -61,14 +61,20 @@ def infer_style_profile(messages: tuple[ConversationMessage, ...]) -> dict[str, 
     Relationship identity is deliberately not guessed from text. Script ambiguity is
     surfaced instead of silently labelling Bengali text as Assamese or vice versa.
     """
-    owner = [m for m in messages if m.is_from_owner and _safe_owner_example(m.text)]
-    # Analyse every eligible owner-authored message. Keep only a few examples for display.
-    examples = owner
-    displayed_examples = owner[-5:]
+    owner = [
+        m for m in messages
+        if m.is_from_owner
+        and _safe_owner_example(m.text)
+        and not m.text.startswith("[WhatsApp reaction:")
+    ]
+    # Keep the lifetime count, but let recent behaviour drive the current style estimate.
+    examples = owner[-30:]
+    displayed_examples = examples[-5:]
     if not examples:
         return {
             "evidence_level": "none",
             "sample_count": 0,
+            "recent_sample_count": 0,
             "language": "unknown",
             "script": "unknown",
             "code_switching": "unknown",
@@ -129,7 +135,8 @@ def infer_style_profile(messages: tuple[ConversationMessage, ...]) -> dict[str, 
     ]
     return {
         "evidence_level": "owner_message_history",
-        "sample_count": len(examples),
+        "sample_count": len(owner),
+        "recent_sample_count": len(examples),
         "analysis_message_count": len(examples),
         "language": language,
         "script": script,
