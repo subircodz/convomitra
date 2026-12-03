@@ -27,7 +27,6 @@ from convomitra.llm.nvidia import (
 )
 from convomitra.llm.ollama import OllamaTextGenerator
 
-
 RELATIONSHIPS = {
     "1": ("Elder", Relationship.ELDER),
     "2": ("Manager", Relationship.MANAGER),
@@ -193,7 +192,7 @@ def main() -> None:
 
     if args.provider == "nvidia":
         model = args.model or DEFAULT_NVIDIA_MODEL
-        generator: TextGenerator = NvidiaNemotronTextGenerator(
+        generator = NvidiaNemotronTextGenerator(
             model=model,
             base_url=args.base_url or "https://integrate.api.nvidia.com/v1",
             timeout_seconds=args.timeout or 120.0,
