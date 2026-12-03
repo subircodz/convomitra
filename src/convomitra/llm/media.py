@@ -38,8 +38,8 @@ class OptInCloudMediaProcessor:
         *,
         cloud_enabled: bool | None = None,
         api_key: str | None = None,
-        vision_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b",
-        vision_base_url: str = "https://integrate.api.nvidia.com/v1",
+        vision_model: str | None = None,
+        vision_base_url: str | None = None,
         transcription_base_url: str | None = None,
         transcription_model: str | None = None,
         transcription_api_key: str | None = None,
@@ -55,13 +55,25 @@ class OptInCloudMediaProcessor:
             raise ValueError("cloud_enabled must be a boolean.")
         self.cloud_enabled = enabled
         self.api_key = (api_key or os.environ.get("NVIDIA_API_KEY", "")).strip()
-        self.vision_model = vision_model
-        self.vision_endpoint = vision_base_url.rstrip("/") + "/chat/completions"
-        self.transcription_endpoint = (
-            transcription_base_url.rstrip("/") + "/audio/transcriptions"
-            if transcription_base_url else None
+        self.vision_model = vision_model or os.environ.get(
+            "CONVOMITRA_VISION_MODEL",
+            "nvidia/nemotron-3.5-super-vl-120b-a12b",
         )
-        self.transcription_model = transcription_model
+        resolved_vision_url = vision_base_url or os.environ.get(
+            "CONVOMITRA_VISION_BASE_URL",
+            "https://integrate.api.nvidia.com/v1",
+        )
+        self.vision_endpoint = resolved_vision_url.rstrip("/") + "/chat/completions"
+        resolved_transcription_url = transcription_base_url or os.environ.get(
+            "CONVOMITRA_TRANSCRIPTION_BASE_URL"
+        )
+        self.transcription_endpoint = (
+            resolved_transcription_url.rstrip("/") + "/audio/transcriptions"
+            if resolved_transcription_url else None
+        )
+        self.transcription_model = transcription_model or os.environ.get(
+            "CONVOMITRA_TRANSCRIPTION_MODEL"
+        )
         configured_speech_key = transcription_api_key or os.environ.get(
             "CONVOMITRA_TRANSCRIPTION_API_KEY", ""
         )
