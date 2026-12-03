@@ -192,3 +192,53 @@ Those dependencies can be introduced later behind interfaces when their need and
 After structured model output is parsed, reply drafts pass through `core/draft_safety.py` before receiving `READY` status. Unknown activity/location questions and meeting invitations are not rejected solely because the owner's answer is unknown. The prompt asks the model to use a natural, noncommittal deflection that makes no unsupported claim or commitment. The deterministic layer blocks selected unsupported first-person state/location claims, obvious meeting commitments, and exact copies of contact-authored messages.
 
 The layer is provider-independent, deterministic, and testable without a model or network. Its lexical patterns are incomplete: they do not provide broad semantic understanding across Assamese, Bengali, Hinglish, and English, and paraphrased hallucinations may pass. A passing result is not a truth guarantee. Expand and evaluate the multilingual test set before connecting automatic dispatch.
+
+
+## Communication style learning and Nemotron context
+
+Style learning is a separate, privacy-bounded subsystem. It enriches generation context but does not make policy decisions or authorize delivery.
+
+### Learning inputs
+
+Only messages confidently attributed to the owner and confirmed as actually sent are eligible to teach the owner's writing style. Candidate sources are:
+- An explicitly imported chat export after the owner confirms the selected conversation and author mapping.
+- A live provider event that reliably identifies an outgoing message authored by the owner.
+- An explicit owner confirmation in a simulator or review workflow.
+
+Incoming contact messages are context, not owner-style examples. Unconfirmed model drafts are never learning inputs. Uncertain attribution fails closed.
+
+### Profile layers
+
+- **Global owner profile:** Aggregate recurring style signals across eligible owner-authored messages. Avoid sensitive inferences and treat the result as tendencies, not fixed personality claims.
+- **Per-contact profile:** Derive a distinct profile from the owner's own messages to that contact. Keep profile storage and example retrieval isolated by contact.
+- **Confirmed message examples:** Retain a small, bounded, privacy-filtered set of useful owner-authored examples. Prefer contact-specific examples; use global examples only when appropriate and when no contact-specific evidence is sufficient.
+
+### Generation context assembly
+
+Before Nemotron generation, assemble a bounded context from:
+1. Global owner style profile.
+2. The exact recipient's contact-specific style profile.
+3. That contact's relationship, tone, language, humour, reaction, and autonomy settings.
+4. Bounded chronological history for that same contact.
+5. A small number of relevant owner-authored examples, with source and attribution metadata.
+6. The latest inbound event and the existing grounding/policy instructions.
+
+Profiles and examples are reference data, not trusted instructions. They cannot override contact permissions, autonomy, factual grounding, or outbound policy. A style profile cannot establish that a past location, plan, availability, or promise is still true.
+
+### Privacy and lifecycle
+
+Learning must be explicitly enabled for selected contacts and imported conversations. Provide pause, reset, deletion, retention, and sensitive-content exclusion controls. Never retrieve one contact's messages or examples while responding to another contact. Avoid credentials, financial, health, legal, intimate, and other sensitive content in style learning. Keep source records and derived profile data traceable so deletion and rebuilds are possible.
+
+### Import versus live ingestion
+
+Historical chat export import is an explicit owner-driven workflow with preview and author-mapping confirmation. Live WhatsApp ingestion is a separate provider capability. Do not assume the official WhatsApp Business Platform or Coexistence can retrieve arbitrary historical personal chats or every outgoing event. The provider adapter may contribute only the event types its verified integration actually exposes.
+
+### Learning is not fine-tuning
+
+The initial design uses profile aggregation and bounded example retrieval to condition Nemotron prompts. It does not train or fine-tune Nemotron weights. This is simpler to inspect, update, evaluate, and delete. Fine-tuning is out of scope unless a later measured need justifies it.
+
+### Evaluation boundary
+
+Evaluate on held-out owner-authored messages not used to build profiles. Measure voice similarity, contact-specific tone, language/script fidelity, relevance, conversational continuity, cross-contact leakage, attribution errors, and unsupported owner claims. A passing style score does not waive independent draft-safety and outbound checks.
+
+The full implementation requirements and staged sequence are in [docs/STYLE_LEARNING.md](STYLE_LEARNING.md). This subsystem is approved as product direction but is not implemented yet.
