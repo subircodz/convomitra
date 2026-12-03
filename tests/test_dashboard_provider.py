@@ -30,3 +30,21 @@ def test_live_provider_rejects_unknown_value(monkeypatch) -> None:
     monkeypatch.setenv("CONVOMITRA_LLM_PROVIDER", "unknown")
     with pytest.raises(ValueError, match="CONVOMITRA_LLM_PROVIDER"):
         dashboard.build_live_text_generator()
+
+
+
+def test_project_env_file_loads_without_overriding_shell(monkeypatch, tmp_path) -> None:
+    from convomitra.config import load_project_environment
+
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "NVIDIA_API_KEY=file-key\\nCONVOMITRA_LLM_PROVIDER=ollama\\n",
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    monkeypatch.setenv("CONVOMITRA_LLM_PROVIDER", "nvidia")
+
+    load_project_environment(env_file)
+
+    assert __import__("os").environ["NVIDIA_API_KEY"] == "file-key"
+    assert __import__("os").environ["CONVOMITRA_LLM_PROVIDER"] == "nvidia"
