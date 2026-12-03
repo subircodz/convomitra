@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import traceback
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -34,6 +35,7 @@ CONNECTOR_URL = os.environ.get("CONVOMITRA_CONNECTOR_URL", "http://127.0.0.1:876
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("CONVOMITRA_DASHBOARD_PORT", "8780"))
 HTML_PATH = Path(__file__).with_name("dashboard.html")
+_LIVE_DRAFT_LOCK = threading.Lock()
 
 
 def connector_request(path: str, *, method: str = "GET", payload: dict | None = None):
@@ -163,7 +165,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            print("dashboard: client disconnected before response completed.", flush=True)
 
     def _body(self) -> dict:
         length = int(self.headers.get("Content-Length", "0"))
@@ -254,12 +259,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 token = CONNECTOR_TOKEN.read_text(encoding="utf-8").strip()
                 if self.headers.get("Authorization") != "Bearer " + token:
                     return self._json(401, {"error": "Unauthorized."})
+                if not _LIVE_DRAFT_LOCK.acquire(blocking=False):
+                    return self._json(429, {
+                        "error": "Draft generation is busy; this message was not processed.",
+                        "reason": "draft_generation_busy",
+                    })
                 try:
                     result = draft_live_inbound(self._body())
                 except Exception:
                     print("dashboard: live inbound draft failed; traceback follows:", flush=True)
                     traceback.print_exc()
                     raise
+                finally:
+                    _LIVE_DRAFT_LOCK.release()
                 return self._json(200, result)
             if self.path == "/api/sync-history":
                 result = sync_selected_history(
