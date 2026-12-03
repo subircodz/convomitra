@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from convomitra.core.communication import (
@@ -57,7 +57,7 @@ def build_simulation_engine(
     generator,
     contact_id: str = "local-simulator-contact",
 ) -> ConversationEngine:
-    """Build an engine for one explicitly approved local test contact."""
+    """Build an engine for a contact already present in the candidate allowlist."""
     approved = ApprovedContactStore(database_path)
     profiles = ContactProfileStore(database_path)
     profiles.save(ContactCommunicationProfile.for_relationship(contact_id, relationship))
@@ -95,6 +95,11 @@ def run_chat(
 
         message_id = f"sim-inbound-{uuid.uuid4().hex}"
         now = datetime.now(UTC)
+        previous = engine.history.get_recent(
+            provider="local-simulator", contact_id=contact_id, limit=1
+        )
+        if previous and now <= previous[-1].sent_at:
+            now = previous[-1].sent_at + timedelta(microseconds=1)
         message = ConversationMessage(
             message_id=message_id,
             sender_id=contact_id,
