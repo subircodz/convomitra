@@ -198,7 +198,8 @@ def build_prompt(
 
         "contact_language_style_evidence": build_contact_language_style_evidence(
             context.messages
-        ),    }
+        ),
+    }
     return (
         "You are CONVOMITRA, a private communication drafting engine. "
         "Follow the policy below. Do not send messages or claim anything was sent.\n"
