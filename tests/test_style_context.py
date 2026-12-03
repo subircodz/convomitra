@@ -1,7 +1,10 @@
 from datetime import UTC, datetime
 
 from convomitra.core.communication import ContactCommunicationProfile, ConversationMessage
-from convomitra.core.style_context import (\n    build_contact_language_style_evidence,\n    build_contact_style_evidence,\n)
+from convomitra.core.style_context import (
+    build_contact_language_style_evidence,
+    build_contact_style_evidence,
+)
 
 
 def message(message_id: str, sender: str, text: str, owner: bool) -> ConversationMessage:
