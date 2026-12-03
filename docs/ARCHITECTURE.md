@@ -187,8 +187,8 @@ The first implementation should contain only provider-independent domain types a
 Those dependencies can be introduced later behind interfaces when their need and integration path are established.
 
 
-### Deterministic draft safety layer
+### Deterministic draft safety and autonomous deflections
 
-After structured model output is parsed, reply drafts pass through `core/draft_safety.py` before receiving `READY` status. The first implementation routes recognized owner activity/location questions and meeting requests to human review, blocks selected unsupported first-person state or commitment claims, and flags exact copies of contact-authored messages. It uses explicit lexical patterns and normalized exact-match comparison. It is deliberately provider-independent, deterministic, and testable without a model or network.
+After structured model output is parsed, reply drafts pass through `core/draft_safety.py` before receiving `READY` status. Unknown activity/location questions and meeting invitations are not rejected solely because the owner's answer is unknown. The prompt asks the model to use a natural, noncommittal deflection that makes no unsupported claim or commitment. The deterministic layer blocks selected unsupported first-person state/location claims, obvious meeting commitments, and exact copies of contact-authored messages.
 
-Limitations: the current patterns cover only selected English and Romanised Bengali phrasings. They do not establish broad Assamese, Bengali, Hinglish, or English semantic understanding. Paraphrased hallucinations and unsupported claims outside the patterns may still pass. A passing check is not a truth guarantee; this layer must be expanded and evaluated before any dispatch integration.
+The layer is provider-independent, deterministic, and testable without a model or network. Its lexical patterns are incomplete: they do not provide broad semantic understanding across Assamese, Bengali, Hinglish, and English, and paraphrased hallucinations may pass. A passing result is not a truth guarantee. Expand and evaluate the multilingual test set before connecting automatic dispatch.
