@@ -78,25 +78,28 @@ class ConversationHistoryStore:
             connection.close()
 
     def get_recent_owner_messages(
-        self, *, provider: str, contact_id: str, limit: int = 20
+        self, *, provider: str, contact_id: str, limit: int | None = 20
     ) -> tuple[ConversationMessage, ...]:
-        """Read only owner-authored messages for style evidence in this contact."""
+        """Read owner-authored messages; pass limit=None to read the full contact history."""
         require_non_empty_string(provider, "provider")
         require_non_empty_string(contact_id, "contact_id")
-        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
-            raise ValueError("limit must be a positive integer.")
+        if limit is not None and (
+            isinstance(limit, bool) or not isinstance(limit, int) or limit < 1
+        ):
+            raise ValueError("limit must be a positive integer or None.")
         connection = self._connect()
         try:
-            rows = connection.execute(
-                """
+            query = """
                 SELECT message_id, sender_id, text, sent_at, is_from_owner
                 FROM conversation_messages
                 WHERE provider = ? AND contact_id = ? AND is_from_owner = 1
                 ORDER BY sent_at DESC, rowid DESC
-                LIMIT ?
-                """,
-                (provider, contact_id, limit),
-            ).fetchall()
+            """
+            params: tuple[object, ...] = (provider, contact_id)
+            if limit is not None:
+                query += " LIMIT ?"
+                params += (limit,)
+            rows = connection.execute(query, params).fetchall()
             return tuple(
                 ConversationMessage(
                     message_id=str(row["message_id"]),
