@@ -5,6 +5,7 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -122,7 +123,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 connector_request("/contacts/" + jid + "/candidate", method="POST", payload={})
                 return self._json(200, {"candidate": True, "jid": jid})
             if self.path.startswith("/api/profiles/") and self.path.endswith("/review"):
-                contact_id = self.path[len("/api/profiles/"):-len("/review")].strip("/")
+                contact_id = unquote(self.path[len("/api/profiles/"):-len("/review")].strip("/"))
                 data = self._body()
                 StyleProfileReviewStore(APP_DB).review(
                     contact_id,
