@@ -8,9 +8,18 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote
 from urllib.request import Request, urlopen
+from datetime import UTC, datetime
 
+from convomitra.core.communication import (
+    CommunicationTone, ContactCommunicationProfile, LanguagePreference, Relationship,
+    ConversationMessage,
+)
+from convomitra.core.contact_profiles import ContactProfileStore
+from convomitra.core.contact_policy import SenderKind
+from convomitra.core.conversation_engine import ConversationEngine
 from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.history_learning import StyleProfileReviewStore, sync_selected_history
+from convomitra.llm.ollama import OllamaTextGenerator
 
 ROOT = Path(__file__).resolve().parents[2]
 CONNECTOR_DB = Path(os.environ.get("CONVOMITRA_CONNECTOR_DB", ROOT / "whatsapp-connector/.data/whatsapp.sqlite3"))
@@ -38,6 +47,103 @@ def connector_request(path: str, *, method: str = "GET", payload: dict | None = 
             return json.loads(response.read().decode("utf-8"))
     except (HTTPError, URLError, TimeoutError) as exc:
         raise RuntimeError(f"Connector API unavailable: {exc}") from exc
+
+
+def sync_reviewed_contact_profiles() -> None:
+    """Mirror owner-approved review settings into the engine's profile store."""
+    reviews = StyleProfileReviewStore(APP_DB).list_reviews()
+    profiles = ContactProfileStore(APP_DB)
+    approved = ApprovedContactStore(APP_DB)
+    for review in reviews:
+        contact_id = str(review["contact_id"])
+        if review["review_status"] != "approved":
+            approved.revoke(contact_id)
+            profiles.delete(contact_id)
+            continue
+        overrides = review["overrides"]
+        try:
+            relationship = Relationship(overrides.get("relationship", "other"))
+            base = ContactCommunicationProfile.for_relationship(contact_id, relationship)
+            tone = CommunicationTone(overrides.get("tone", base.tone.value))
+            language = LanguagePreference(overrides.get("language", "auto"))
+            profiles.save(ContactCommunicationProfile(
+                contact_id=contact_id,
+                relationship=relationship,
+                tone=tone,
+                language=language,
+                allow_humour=base.allow_humour,
+                allow_teasing=base.allow_teasing,
+                allow_reactions=base.allow_reactions,
+                autonomy=base.autonomy,
+                special_instructions=base.special_instructions,
+            ))
+            approved.approve(contact_id)
+        except (TypeError, ValueError) as exc:
+            approved.revoke(contact_id)
+            profiles.delete(contact_id)
+            raise RuntimeError(
+                "Approved profile contains invalid settings; contact was disabled."
+            ) from exc
+
+
+def draft_live_inbound(data: dict) -> dict:
+    """Generate a guarded draft for one explicitly approved private contact."""
+    contact_id = str(data.get("contactId", "")).strip()
+    message_id = str(data.get("messageId", "")).strip()
+    text = str(data.get("text", "")).strip()
+    timestamp = data.get("timestamp")
+    if not contact_id or not message_id or not text:
+        raise ValueError("contactId, messageId and non-empty text are required.")
+    if contact_id.endswith(("@g.us", "@broadcast")):
+        raise ValueError("Group and broadcast messages are never drafted.")
+    if not isinstance(timestamp, int) or timestamp <= 0:
+        raise ValueError("A valid WhatsApp message timestamp is required.")
+
+    contacts = connector_request("/contacts")
+    candidate = next(
+        (item for item in contacts if item.get("jid") == contact_id), None
+    )
+    if candidate is None or not candidate.get("auto_reply_candidate"):
+        return {"status": "skipped", "reason": "contact_not_selected"}
+    if not ApprovedContactStore(APP_DB).is_approved(contact_id):
+        return {"status": "skipped", "reason": "contact_not_approved"}
+
+    sync_selected_history(
+        connector_database=CONNECTOR_DB,
+        application_database=APP_DB,
+        exclude_message_key=message_id,
+    )
+    engine = ConversationEngine(
+        provider="whatsapp-linked-device",
+        approved_contacts=ApprovedContactStore(APP_DB),
+        profiles=ContactProfileStore(APP_DB),
+        history=__import__(
+            "convomitra.core.conversation_history", fromlist=["ConversationHistoryStore"]
+        ).ConversationHistoryStore(APP_DB),
+        generator=OllamaTextGenerator(
+            model=os.environ.get("CONVOMITRA_OLLAMA_MODEL", "phi3:mini"),
+            base_url=os.environ.get("CONVOMITRA_OLLAMA_URL", "http://127.0.0.1:11434"),
+            timeout_seconds=float(os.environ.get("CONVOMITRA_OLLAMA_TIMEOUT", "90")),
+        ),
+    )
+    message = ConversationMessage(
+        message_id=message_id,
+        sender_id=contact_id,
+        text=text,
+        sent_at=datetime.fromtimestamp(timestamp, tz=UTC),
+        is_from_owner=False,
+    )
+    draft = engine.draft_for_inbound(message, sender_kind=SenderKind.PERSONAL)
+    return {
+        "status": draft.status.value,
+        "action": draft.action.value,
+        "contactId": contact_id,
+        "messageId": message_id,
+        "text": draft.text,
+        "reaction": draft.reaction,
+        "reason": draft.reason,
+        "sent": False,
+    }
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -140,11 +246,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 data = self._body()
                 result = connector_request("/groups/" + group_jid + "/rule", method="POST", payload=data)
                 return self._json(200, result)
+            if self.path == "/api/inbound":
+                token = CONNECTOR_TOKEN.read_text(encoding="utf-8").strip()
+                if self.headers.get("Authorization") != "Bearer " + token:
+                    return self._json(401, {"error": "Unauthorized."})
+                result = draft_live_inbound(self._body())
+                return self._json(200, result)
             if self.path == "/api/sync-history":
                 result = sync_selected_history(
                     connector_database=CONNECTOR_DB,
                     application_database=APP_DB,
                 )
+                sync_reviewed_contact_profiles()
                 return self._json(200, {
                     "selected_contacts": result.selected_contacts,
                     "imported_messages": result.imported_messages,
@@ -168,6 +281,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     status=status,
                     overrides=data.get("overrides") if isinstance(data.get("overrides"), dict) else {},
                 )
+                sync_reviewed_contact_profiles()
                 approved = ApprovedContactStore(APP_DB)
                 if status == "approved":
                     approved.approve(contact_id)
