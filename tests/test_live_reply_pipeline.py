@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 
+from convomitra.core.communication import ConversationMessage
 from convomitra.core.contact_profiles import ContactProfileStore
 from convomitra.core.contacts import ApprovedContactStore
+from convomitra.core.conversation_history import ConversationHistoryStore
 from convomitra.core.history_learning import StyleProfileReviewStore
 from convomitra.dashboard import draft_live_inbound
 
@@ -12,6 +15,12 @@ class FakeGenerator:
     def generate(self, prompt: str) -> str:
         assert '"relationship": "close_friend"' in prompt
         assert '"tone": "playful"' in prompt
+        assert '"language_preference": "romanised_bengali"' in prompt
+        assert '"allow_humour": true' in prompt
+        assert '"allow_teasing": true' in prompt
+        assert '"allow_reactions": true' in prompt
+        assert '"autonomy": "natural"' in prompt
+        assert '"Arey kichu na re 😄"' in prompt
         assert '"Ki khobor?"' in prompt
         return json.dumps({
             "action": "reply",
@@ -21,7 +30,7 @@ class FakeGenerator:
         })
 
 
-def test_live_inbound_uses_approved_review_profile_and_whatsapp_history(
+def test_live_inbound_uses_approved_review_profile_and_contact_owner_style(
     tmp_path, monkeypatch
 ) -> None:
     import convomitra.dashboard as dashboard
@@ -35,26 +44,40 @@ def test_live_inbound_uses_approved_review_profile_and_whatsapp_history(
     )
     monkeypatch.setattr(dashboard, "sync_selected_history", lambda **kwargs: None)
     monkeypatch.setattr(
-        dashboard,
-        "OllamaTextGenerator",
-        lambda **kwargs: FakeGenerator(),
+        dashboard, "build_live_text_generator", lambda: FakeGenerator()
     )
 
+    contact_id = "friend@s.whatsapp.net"
     reviews = StyleProfileReviewStore(database)
-    reviews.save_inferred("friend@s.whatsapp.net", {
+    reviews.save_inferred(contact_id, {
         "language": "romanised_bengali",
         "sample_count": 12,
     })
     reviews.review(
-        "friend@s.whatsapp.net",
+        contact_id,
         status="approved",
-        overrides={"relationship": "close_friend", "tone": "playful"},
+        overrides={
+            "relationship": "close_friend",
+            "tone": "playful",
+            "language": "romanised_bengali",
+        },
     )
-    ApprovedContactStore(database).approve("friend@s.whatsapp.net")
+    ApprovedContactStore(database).approve(contact_id)
+    ConversationHistoryStore(database).add_message(
+        provider="whatsapp-linked-device",
+        contact_id=contact_id,
+        message=ConversationMessage(
+            message_id="owner-style-1",
+            sender_id="owner",
+            text="Arey kichu na re 😄",
+            sent_at=datetime.fromtimestamp(1796299100, tz=UTC),
+            is_from_owner=True,
+        ),
+    )
 
     result = draft_live_inbound({
-        "contactId": "friend@s.whatsapp.net",
-        "messageId": "friend@s.whatsapp.net:live-1:0",
+        "contactId": contact_id,
+        "messageId": contact_id + ":live-1:0",
         "text": "Ki khobor?",
         "timestamp": 1796299200,
     })
@@ -63,10 +86,14 @@ def test_live_inbound_uses_approved_review_profile_and_whatsapp_history(
     assert result["action"] == "reply"
     assert result["text"] == "Tumi bolo, ki khobor?"
     assert result["sent"] is False
-    saved_profile = ContactProfileStore(database).get("friend@s.whatsapp.net")
+    saved_profile = ContactProfileStore(database).get(contact_id)
     assert saved_profile is not None
     assert saved_profile.relationship.value == "close_friend"
     assert saved_profile.tone.value == "playful"
+    assert saved_profile.language.value == "romanised_bengali"
+    assert saved_profile.allow_humour is True
+    assert saved_profile.allow_teasing is True
+    assert saved_profile.allow_reactions is True
 
 
 def test_live_inbound_skips_unapproved_contact(tmp_path, monkeypatch) -> None:
