@@ -25,6 +25,7 @@ from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.conversation_engine import ConversationEngine
 from convomitra.core.conversation_history import ConversationHistoryStore
 from convomitra.core.history_learning import StyleProfileReviewStore, sync_selected_history
+from convomitra.llm.nvidia import DEFAULT_NVIDIA_MODEL, NvidiaNemotronTextGenerator
 from convomitra.llm.ollama import OllamaTextGenerator
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -93,6 +94,32 @@ def sync_reviewed_contact_profiles() -> None:
             ) from exc
 
 
+def build_live_text_generator():
+    """Select the live model provider from environment configuration."""
+    provider = os.environ.get("CONVOMITRA_LLM_PROVIDER", "ollama").strip().lower()
+    if provider == "ollama":
+        return OllamaTextGenerator(
+            model=os.environ.get("CONVOMITRA_OLLAMA_MODEL", "phi3:mini"),
+            base_url=os.environ.get("CONVOMITRA_OLLAMA_URL", "http://127.0.0.1:11434"),
+            timeout_seconds=float(os.environ.get("CONVOMITRA_OLLAMA_TIMEOUT", "90")),
+        )
+    if provider == "nvidia":
+        return NvidiaNemotronTextGenerator(
+            model=os.environ.get("CONVOMITRA_NVIDIA_MODEL", DEFAULT_NVIDIA_MODEL),
+            base_url=os.environ.get(
+                "CONVOMITRA_NVIDIA_URL", "https://integrate.api.nvidia.com/v1"
+            ),
+            timeout_seconds=float(os.environ.get("CONVOMITRA_NVIDIA_TIMEOUT", "180")),
+            max_tokens=int(os.environ.get("CONVOMITRA_NVIDIA_MAX_TOKENS", "512")),
+            temperature=float(os.environ.get("CONVOMITRA_NVIDIA_TEMPERATURE", "0.2")),
+            enable_thinking=(
+                os.environ.get("CONVOMITRA_NVIDIA_REASONING", "none").strip().lower()
+                in {"high", "true", "1", "yes"}
+            ),
+        )
+    raise ValueError("CONVOMITRA_LLM_PROVIDER must be either 'ollama' or 'nvidia'.")
+
+
 def draft_live_inbound(data: dict) -> dict:
     """Generate a guarded draft for one explicitly approved private contact."""
     contact_id = str(data.get("contactId", "")).strip()
@@ -126,11 +153,7 @@ def draft_live_inbound(data: dict) -> dict:
         approved_contacts=ApprovedContactStore(APP_DB),
         profiles=ContactProfileStore(APP_DB),
         history=ConversationHistoryStore(APP_DB),
-        generator=OllamaTextGenerator(
-            model=os.environ.get("CONVOMITRA_OLLAMA_MODEL", "phi3:mini"),
-            base_url=os.environ.get("CONVOMITRA_OLLAMA_URL", "http://127.0.0.1:11434"),
-            timeout_seconds=float(os.environ.get("CONVOMITRA_OLLAMA_TIMEOUT", "90")),
-        ),
+        generator=build_live_text_generator(),
     )
     message = ConversationMessage(
         message_id=message_id,
