@@ -76,8 +76,10 @@ def test_engine_reads_history_and_manager_profile_before_generation(tmp_path) ->
     assert '"tone": "professional"' in prompt
     assert "I am reviewing the report." in prompt
     assert "Please send the report." in prompt
-    assert draft.status is DraftStatus.READY
-    assert draft.text == "Certainly. I will share the update shortly."
+    assert draft.action is DraftAction.HUMAN_REVIEW
+    assert draft.status is DraftStatus.REQUIRES_REVIEW
+    assert draft.reason == "unsupported_owner_claim_requires_review"
+    assert draft.text is None
 
 
 def test_friend_profile_controls_playfulness_and_elder_profile_blocks_it(tmp_path) -> None:
