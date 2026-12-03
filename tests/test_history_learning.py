@@ -217,3 +217,24 @@ def test_recent_owner_style_drives_current_inference_but_lifetime_count_is_kept(
     assert profile["recent_sample_count"] == 30
     assert profile["tone"] == "friendly_or_neutral"
     assert profile["humour"] == "not_established"
+
+def test_sync_live_history_stops_at_trigger_timestamp(tmp_path: Path) -> None:
+    connector = tmp_path / "whatsapp.sqlite3"
+    app = tmp_path / "app.sqlite3"
+    make_connector_db(connector)
+
+    result = sync_selected_history(
+        connector_database=connector,
+        application_database=app,
+        exclude_message_key="f2",
+        before_timestamp=1700000060,
+    )
+
+    assert result.imported_messages == 1
+    rows = ConversationHistoryStore(app).get_recent(
+        provider="whatsapp-linked-device",
+        contact_id="friend@s.whatsapp.net",
+        limit=10,
+    )
+    assert [row.message_id for row in rows] == ["f1"]
+
