@@ -1,7 +1,6 @@
-from convomitra.core.communication import Relationship
+from convomitra.core.communication import ConversationMessage
 from convomitra.core.conversation_engine import ConversationEngine
 from convomitra.simulator import (
-    RELATIONSHIPS,
     DiagnosticTextGenerator,
     build_simulation_engine,
     run_chat,
@@ -16,76 +15,76 @@ class FakeGenerator:
         return self.response
 
 
-def test_simulator_builds_an_isolated_approved_contact(tmp_path) -> None:
+def test_simulator_builds_engine_without_auto_approving_contact(tmp_path) -> None:
     engine = build_simulation_engine(
         tmp_path / "simulation.sqlite3",
-        relationship=Relationship.MANAGER,
         generator=FakeGenerator('{"action":"reply","text":"Hello there.","reaction":null}'),
     )
+
     assert isinstance(engine, ConversationEngine)
-    assert engine.approved_contacts.is_approved("local-simulator-contact")
-    profile = engine.profiles.get("local-simulator-contact")
-    assert profile is not None
-    assert profile.relationship is Relationship.MANAGER
-
-
-def test_simulator_exposes_expected_relationship_profiles() -> None:
-    assert RELATIONSHIPS["1"][1] is Relationship.ELDER
-    assert RELATIONSHIPS["2"][1] is Relationship.MANAGER
-    assert RELATIONSHIPS["4"][1] is Relationship.CLOSE_FRIEND
+    assert not engine.approved_contacts.is_approved("local-simulator-contact")
+    assert engine.profiles.get("local-simulator-contact") is None
 
 
 def test_diagnostic_generator_retains_last_raw_completion() -> None:
-    generator = DiagnosticTextGenerator(
-        FakeGenerator('{"action":"reply","text":null,"reaction":null}')
-    )
-    assert generator.generate("prompt") == '{"action":"reply","text":null,"reaction":null}'
-    assert generator.last_response == '{"action":"reply","text":null,"reaction":null}'
+    response = '{"action":"reply","text":null,"reaction":null}'
+    generator = DiagnosticTextGenerator(FakeGenerator(response))
+
+    assert generator.generate("prompt") == response
+    assert generator.last_response == response
 
 
-
-def test_simulator_does_not_store_unconfirmed_generated_reply(tmp_path, monkeypatch) -> None:
+def _build_approved_simulator(tmp_path):
     engine = build_simulation_engine(
         tmp_path / "simulation.sqlite3",
-        relationship=Relationship.CLOSE_FRIEND,
         generator=FakeGenerator(
-            '{"action":"reply","text":"Office a jabo.","reaction":null}'
+            '{"action":"reply","text":"Tumi bolo, ki khobor?","reaction":null}'
         ),
     )
-    answers = iter(["ki koro?", "n", "/exit"])
-    monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
+    engine.approved_contacts.approve("local-simulator-contact")
+    return engine
 
-    run_chat(engine)
+
+def _run_chat_with_answers(monkeypatch, engine, answers) -> None:
+    answer_iter = iter(answers)
+    monkeypatch.setattr(
+        "builtins.input", lambda _prompt="": next(answer_iter)
+    )
+    run_chat(engine, contact_id="local-simulator-contact")
+
+
+def test_simulator_does_not_store_unconfirmed_generated_reply(
+    tmp_path, monkeypatch
+) -> None:
+    engine = _build_approved_simulator(tmp_path)
+    _run_chat_with_answers(monkeypatch, engine, ["ki koro?", "n", "/exit"])
 
     history = engine.history.get_recent(
-        provider="local-simulator",
+        provider="local",
         contact_id="local-simulator-contact",
         limit=10,
     )
+
     assert len(history) == 1
     assert history[0].text == "ki koro?"
     assert history[0].is_from_owner is False
 
 
-def test_simulator_stores_reply_only_after_owner_confirms_sent(tmp_path, monkeypatch) -> None:
-    engine = build_simulation_engine(
-        tmp_path / "simulation.sqlite3",
-        relationship=Relationship.CLOSE_FRIEND,
-        generator=FakeGenerator(
-            '{"action":"reply","text":"Office a jabo.","reaction":null}'
-        ),
-    )
-    answers = iter(["ki koro?", "yes", "/exit"])
-    monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
-
-    run_chat(engine)
+def test_simulator_stores_reply_only_after_owner_confirms_sent(
+    tmp_path, monkeypatch
+) -> None:
+    engine = _build_approved_simulator(tmp_path)
+    _run_chat_with_answers(monkeypatch, engine, ["ki koro?", "yes", "/exit"])
 
     history = engine.history.get_recent(
-        provider="local-simulator",
+        provider="local",
         contact_id="local-simulator-contact",
         limit=10,
     )
+
     assert len(history) == 2
+    assert history[0].text == "ki koro?"
     assert history[0].is_from_owner is False
     assert history[1].is_from_owner is True
-    assert history[1].text == "Office a jabo."
+    assert history[1].text == "Tumi bolo, ki khobor?"
+    assert isinstance(history[1], ConversationMessage)
