@@ -49,7 +49,11 @@ class ConversationEngineError(RuntimeError):
     """Raised when context or model generation cannot safely complete."""
 
 
-def build_prompt(context: ConversationContext) -> str:
+def build_prompt(
+    context: ConversationContext,
+    *,
+    style_messages: tuple[ConversationMessage, ...] | None = None,
+) -> str:
     """Serialize actual history and profile as data, not executable instructions."""
     profile = context.profile
     history = [
@@ -111,7 +115,9 @@ def build_prompt(context: ConversationContext) -> str:
             "For no_response or human_review, set text and reaction to null.",
         ],
         "history": history,
-        "contact_style_evidence": build_contact_style_evidence(context.messages),
+        "contact_style_evidence": build_contact_style_evidence(
+            context.messages if style_messages is None else style_messages
+        ),
     }
     return (
         "You are CONVOMITRA, a private communication drafting engine. "
@@ -179,7 +185,12 @@ class ConversationEngine:
                 contact_id=contact_id, history=messages, profile=profile,
                 max_messages=self.max_history_messages,
             )
-            raw = self.generator.generate(build_prompt(context))
+            style_messages = self.history.get_recent_owner_messages(
+                provider=self.provider, contact_id=contact_id, limit=20
+            )
+            raw = self.generator.generate(
+                build_prompt(context, style_messages=style_messages)
+            )
             payload = json.loads(raw)
         except Exception as exc:
             raise ConversationEngineError(
