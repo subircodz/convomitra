@@ -148,9 +148,9 @@ This project is in active core development. Deterministic policy, persistence, o
 | Group monitoring end to end | Planned; deterministic matching and schedule primitives implemented |
 | Configurable schedule | Schedule evaluation implemented; persistent owner configuration and provider integration remain outstanding |
 | Approved-contact policy | Implemented in the provider-independent core |
-| Profile-aware conversation drafting | Implemented with SQLite history, relationship-specific prompts, conservative action parsing, and Ollama adapter; not connected to WhatsApp |
+| Profile-aware conversation drafting | Implemented with SQLite history, relationship-specific prompts, conservative action parsing, Ollama adapter, and experimental NVIDIA Nemotron adapter; not connected to WhatsApp |
 | Contact communication profiles and bounded context models | Implemented and tested; history persistence and model prompt integration now implemented |
-| Language generation and automatic language detection | Ollama adapter and local simulator implemented; live model quality, automatic detection, and code-switching validation pending |
+| Language generation and automatic language detection | Ollama and NVIDIA adapters plus simulator implemented; language quality, automatic detection, and code-switching validation pending. Repeatable synthetic evaluation protocol documented |
 | Dashboard | Design direction documented, implementation not started |
 | Audit logging and emergency stop | Implemented in the provider-independent core and tested |
 | Outbound delivery state and conservative retry controls | Implemented in the provider-independent core and tested; not yet connected to a provider |
@@ -190,7 +190,18 @@ You can select another Ollama model with `--model MODEL_NAME`, change the local 
 
 For troubleshooting, add `--debug-llm`. When the engine rejects a model completion, the simulator prints the raw completion so you can inspect malformed JSON or missing fields. This option can display private conversation text; use it only in a private local session. It does not print the full prompt.
 
-This validates local model behavior and the provider-independent conversation engine only. It does not validate WhatsApp integration, actual delivery, or the quality of every supported language.
+You can also select the hosted NVIDIA provider:
+
+```bash
+export NVIDIA_API_KEY="$(python -c 'import json,pathlib; print(json.loads((pathlib.Path.home()/".local/share/opencode/auth.json").read_text())["nvidia"]["key"])')"
+python -m convomitra.simulator --provider nvidia
+```
+
+The example above reads the existing OpenCode NVIDIA credential into the current shell environment without printing it. It assumes the OpenCode credential file exists at the standard Linux path. Alternatively, set `NVIDIA_API_KEY` through your own secret manager. Never paste the key into source code, chat, or Git. NVIDIA receives the synthetic conversation text typed into the simulator.
+
+The NVIDIA adapter uses the OpenAI-compatible chat-completions endpoint, requests JSON mode, and disables Nemotron thinking for short structured conversation decisions. Empty final content and token-truncated responses are rejected. Ollama remains the default local provider and fallback.
+
+See [Model Evaluation](docs/MODEL_EVALUATION.md) for the fixed synthetic test set and scoring rubric. This validates the provider adapter and enables repeatable model comparison; it does not validate WhatsApp integration, actual delivery, or the quality of every supported language.
 
 ## Getting started
 
