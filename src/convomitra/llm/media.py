@@ -173,8 +173,10 @@ class OptInCloudMediaProcessor:
             (
                 f"--{boundary}\r\nContent-Disposition: form-data; "
                 f"name=\"file\"; filename=\"{filename}\"\r\n"
-            )
-            f"Content-Type: {mime_type}\r\n\r\n".encode() + data + b"\r\n"
+                f"Content-Type: {mime_type}\r\n\r\n"
+            ).encode()
+            + data
+            + b"\r\n"
         )
         chunks.append(f"--{boundary}--\r\n".encode())
         headers = {
