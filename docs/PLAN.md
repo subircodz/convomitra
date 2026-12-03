@@ -223,3 +223,31 @@ Safety progress:
 - Selected unsupported first-person state/location claims, obvious unauthorised meeting commitments, and exact repetitions of contact-authored messages are routed to review.
 - This is an initial lexical safeguard, not complete semantic or multilingual fact verification. Paraphrased hallucinations may still pass.
 - WhatsApp dispatch is not implemented. Autonomous send behaviour must be evaluated against a multilingual test set before provider integration.
+
+
+## Stage 3 extension: Communication style learning
+
+Status: Approved direction; not implemented
+
+The owner has selected all four learning capabilities:
+
+1. A global style profile derived only from confidently attributed owner-authored messages.
+2. Separate per-contact style profiles derived from the owner's messages to each approved contact.
+3. Continuous profile updates from messages confirmed as actually sent by the owner.
+4. Bounded injection of the relevant global profile, contact profile, conversation history, and owner-authored examples into Nemotron's generation context.
+
+Implementation requirements:
+- Preserve author attribution, direction, source, and confirmation metadata for every candidate learning example.
+- Incoming contact messages may inform context and language matching but must never be learned as the owner's writing style.
+- Displayed or unconfirmed AI drafts must never enter the learning corpus.
+- Isolate per-contact profiles and retrieved examples; no cross-contact retrieval.
+- Keep style learning separate from contact approval, autonomy, outbound authorization, and factual grounding.
+- Add explicit import preview and owner confirmation of author mapping for historical chat exports.
+- Treat historical export import and live provider ingestion as separate sources. Do not assume WhatsApp APIs expose arbitrary historical chats or every outgoing event.
+- Provide per-contact learning opt-in, pause, reset, deletion, retention controls, and sensitive-content exclusions.
+- Use profiles as bounded reference context for Nemotron; this is not model fine-tuning.
+- Evaluate on held-out owner-authored examples and test attribution, privacy isolation, voice, language, context, and hallucination rates.
+
+Detailed specification and staged implementation sequence: [docs/STYLE_LEARNING.md](STYLE_LEARNING.md).
+
+This extension must be implemented and evaluated before claiming that CONVOMITRA has learned the owner's style or enabling automatic reply dispatch based on learned profiles.
