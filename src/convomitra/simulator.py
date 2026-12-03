@@ -189,7 +189,7 @@ def main() -> None:
         default=None,
         help=(
             "Model ID/name. Defaults to phi3:mini for Ollama or "
-            "Nemotron 3.5 Lightning for NVIDIA."
+            "Nemotron 3 Ultra for NVIDIA."
         ),
     )
     parser.add_argument(
