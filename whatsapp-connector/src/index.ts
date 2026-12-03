@@ -84,6 +84,8 @@ db.exec([
   'CREATE TABLE IF NOT EXISTS group_rules (group_jid TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, keywords_json TEXT NOT NULL DEFAULT \'[]\', match_mode TEXT NOT NULL DEFAULT \'all\', days_json TEXT NOT NULL DEFAULT \'[1,2,3,4,5]\', start_time TEXT NOT NULL DEFAULT \'09:00\', end_time TEXT NOT NULL DEFAULT \'17:00\', timezone TEXT NOT NULL DEFAULT \'Asia/Kolkata\', updated_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS group_match_events (message_key TEXT PRIMARY KEY, group_jid TEXT NOT NULL, sender_jid TEXT NOT NULL, matched_keywords_json TEXT NOT NULL, matched_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'matched_dry_run\')'
 ].join(';'));
+// Remove obsolete per-contact timed takeover state from earlier connector versions.
+db.exec('DROP TABLE IF EXISTS manual_takeovers');
 
 const candidateColumns = db.prepare('PRAGMA table_info(candidates)').all() as { name: string }[];
 if (!candidateColumns.some(column => column.name === 'auto_reply_enabled')) {
