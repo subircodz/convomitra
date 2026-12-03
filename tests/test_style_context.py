@@ -77,7 +77,7 @@ def test_prompt_context_can_include_only_this_contact_owner_style_examples() -> 
     assert '"evidence_level": "contact_history"' in prompt
 
 
-def test_prompt_infers_relationship_and_tone_when_no_profile_is_configured() -> None:
+def test_prompt_keeps_relationship_unconfigured_without_owner_review() -> None:
     from convomitra.core.communication import build_conversation_context
     from convomitra.core.conversation_engine import build_prompt
 
@@ -86,6 +86,7 @@ def test_prompt_infers_relationship_and_tone_when_no_profile_is_configured() -> 
         message("2", "owner", "arey kichu na re 😄", True),
         message("3", "friend-1", "office a niki?", False),
         message("4", "owner", "na re, ekhono ber hoi ni", True),
+        message("5", "friend-1", "achha thik ase", False),
     )
     context = build_conversation_context(
         contact_id="friend-1",
@@ -96,9 +97,9 @@ def test_prompt_infers_relationship_and_tone_when_no_profile_is_configured() -> 
     prompt = build_prompt(context, profile_configured=False)
 
     assert '"profile_configured": false' in prompt
-    assert '"relationship": "infer_from_same_contact_history"' in prompt
+    assert '"relationship": "unconfigured"' in prompt
     assert '"tone": "infer_from_owner_style_examples"' in prompt
-    assert "If no profile exists, infer the relationship and tone" in prompt
+    assert "Relationship may be used only when the owner explicitly configures it" in prompt
 
 
 def test_style_evidence_excludes_links_and_media_placeholders() -> None:
