@@ -53,6 +53,8 @@ Paths can be overridden with:
 - CONVOMITRA_OLLAMA_MODEL (default: phi3:mini)
 - CONVOMITRA_OLLAMA_URL (default: http://127.0.0.1:11434)
 - CONVOMITRA_OLLAMA_TIMEOUT (default: 90 seconds)
+- CONVOMITRA_ENABLE_OUTBOUND_DISPATCH (default: unset/false)
+- CONVOMITRA_LIVE_REPLY_CONTACT_JID (default: unset; exact one-contact allowlist)
 
 The default application database is ~/.local/share/convomitra/convomitra.sqlite3.
 
@@ -63,7 +65,7 @@ The default application database is ~/.local/share/convomitra/convomitra.sqlite3
 - Historical media backfill is not implemented by this importer.
 - Live inbound text from an enabled private candidate is forwarded to the local Python draft pipeline. The pipeline checks the Python approval store, imports the latest available history while excluding the triggering event, applies the reviewed contact profile, and asks the configured local Ollama model for a draft.
 - A draft is printed in the connector terminal. `ready` means a draft passed deterministic checks, not that it was delivered.
-- WhatsApp outbound dispatch remains hard-disabled in the connector. The dashboard operating-mode setting does not override this hard block. No automatic WhatsApp reply is sent by this implementation.
+- WhatsApp outbound dispatch is opt-in and off by default. It is enabled only when both `CONVOMITRA_ENABLE_OUTBOUND_DISPATCH=true` and `CONVOMITRA_LIVE_REPLY_CONTACT_JID` are set in the connector environment. The exact JID is enforced again by the connector send endpoint, so no other contact can receive an automatic reply. The connector also requires Automatic mode, an active reply schedule, an enabled candidate, no active manual takeover, and the daily contact limit. The dashboard operating-mode setting alone never enables sending.
 - Group, broadcast, unselected, and unapproved contacts are excluded from the live drafting pipeline. Media-only messages are skipped for now.
 - No message text is sent to NVIDIA or another hosted model by this importer or style analyser.
 - The connector itself is unofficial and carries platform/account risk. No ban-safe guarantee is possible.
