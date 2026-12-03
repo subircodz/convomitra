@@ -4,13 +4,18 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from convomitra.core.communication import (
-    ContactCommunicationProfile, ConversationMessage, Relationship,
+    ContactCommunicationProfile,
+    ConversationMessage,
+    Relationship,
 )
 from convomitra.core.contact_policy import SenderKind
 from convomitra.core.contact_profiles import ContactProfileStore
 from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.conversation_engine import (
-    ConversationEngine, ConversationEngineError, DraftAction, DraftStatus,
+    ConversationEngine,
+    ConversationEngineError,
+    DraftAction,
+    DraftStatus,
 )
 from convomitra.core.conversation_history import ConversationHistoryStore
 
@@ -51,7 +56,11 @@ def setup_engine(tmp_path, response: dict, relationship=Relationship.MANAGER):
 def test_engine_reads_history_and_manager_profile_before_generation(tmp_path) -> None:
     engine, generator = setup_engine(
         tmp_path,
-        {"action": "reply", "text": "Certainly. I will share the update shortly.", "reaction": None},
+        {
+            "action": "reply",
+            "text": "Certainly. I will share the update shortly.",
+            "reaction": None,
+        },
     )
     prior = ConversationMessage(
         message_id="old", sender_id="owner", text="I am reviewing the report.",
