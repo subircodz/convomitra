@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import traceback
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -253,7 +254,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 token = CONNECTOR_TOKEN.read_text(encoding="utf-8").strip()
                 if self.headers.get("Authorization") != "Bearer " + token:
                     return self._json(401, {"error": "Unauthorized."})
-                result = draft_live_inbound(self._body())
+                try:
+                    result = draft_live_inbound(self._body())
+                except Exception:
+                    print("dashboard: live inbound draft failed; traceback follows:", flush=True)
+                    traceback.print_exc()
+                    raise
                 return self._json(200, result)
             if self.path == "/api/sync-history":
                 result = sync_selected_history(
