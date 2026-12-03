@@ -22,6 +22,8 @@ class FakeGenerator:
         assert '"autonomy": "natural"' in prompt
         assert '"Arey kichu na re 😄"' in prompt
         assert '"Ki khobor?"' in prompt
+        assert '"message_id": "earlier-owner-message"' in prompt
+        assert '"text": "Arey kichu na re 😄"' in prompt
         return json.dumps({
             "action": "reply",
             "text": "Tumi bolo, ki khobor?",
@@ -86,6 +88,11 @@ def test_live_inbound_uses_approved_review_profile_and_contact_owner_style(
         "contactId": contact_id,
         "messageId": contact_id + ":live-1:0",
         "text": "Ki khobor?",
+        "replyTo": {
+            "messageId": "earlier-owner-message",
+            "sender": "owner",
+            "text": "Arey kichu na re 😄",
+        },
         "timestamp": 1796299200,
     })
 
