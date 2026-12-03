@@ -1,4 +1,4 @@
-"""Conservative deterministic checks for unsafe conversation drafts."""
+"""Deterministic checks for obvious unsupported claims in conversation drafts."""
 
 from __future__ import annotations
 
@@ -15,54 +15,39 @@ class DraftSafetyResult:
 
 
 def _normalise(value: str) -> str:
-    return " ".join(re.findall(r"\w+", value.casefold()))
+    return " ".join(re.findall(r"\\w+", value.casefold()))
 
 
-# These patterns intentionally cover a small, explicit set of common phrasings.
-# Unknown or unsupported language patterns are not claimed to be detected.
-_OWNER_STATE_QUESTIONS = (
-    r"\bwhat are you doing\b",
-    r"\bwhere are you\b",
-    r"\bare you (?:at|in) (?:the )?(?:office|home|work)\b",
-    r"\bare you free\b",
-    r"\bki koro\b",
-    r"\bkothay acho\b",
-    r"\bkothay achis\b",
-    r"\boffice a niki\b",
-    r"\bbasay niki\b",
-)
-_MEETING_REQUESTS = (
-    r"\bmeet (?:me )?(?:tomorrow|today|later)\b",
-    r"\bcan we meet\b",
-    r"\bshall we meet\b",
-    r"\bkalke dekha korbi\b",
-    r"\bkal dekha korbi\b",
-    r"\bdekha korbi\b",
-    r"\bdekha korbo\b",
-)
+# Explicit claims about the owner's state/location are blocked when no owner fact
+# has been supplied. Safe deflections and topic-redirects remain eligible to send.
 _UNSUPPORTED_OWNER_CLAIMS = (
-    r"\b(?:i am|i'm|im) (?:at |in |going |working |free|busy|available|fine|good|okay)\b",
-    r"\b(?:i will|i'll) (?:meet|come|go|call|visit|share|send)\b",
-    r"\b(?:office a achi|office e achi|ami office e|ami bari te|ami bhalo achi)\b",
-    r"\b(?:ami|aami) (?:jabo|ashbo|dekha korbo|free achi)\b",
+    r"\\b(?:i am|i'm|im) (?:at |in |going |working |free|busy|available|fine|good|okay)\\b",
+    r"\\b(?:i will|i'll) (?:meet|come|go|call|visit|share|send)\\b",
+    r"\\b(?:office a achi|office e achi|ami office e|ami bari te|ami bhalo achi)\\b",
+    r"\\b(?:ami|aami) (?:jabo|ashbo|dekha korbo|free achi)\\b",
+)
+_MEETING_COMMITMENTS = (
+    r"\\b(?:yes|yeah|sure|okay|ok|definitely),? (?:i can )?meet\\b",
+    r"\\b(?:let's|lets) meet\\b",
+    r"\\bsee you (?:tomorrow|today|there)\\b",
+    r"\\b(?:i will|i'll) meet\\b",
+    r"\\bkalke dekha korbo\\b",
+    r"\\bdekha korbo\\b",
+    r"\\bami ashbo\\b",
 )
 
 
 def validate_reply_draft(
     *, inbound_text: str, draft_text: str, history: tuple[ConversationMessage, ...]
 ) -> DraftSafetyResult:
-    """Reject obvious unsupported claims, unknown-state answers, and copied turns."""
-    inbound = inbound_text.casefold()
+    """Allow safe conversational deflections; reject obvious unsupported claims."""
     draft = draft_text.casefold()
-
-    if any(re.search(pattern, inbound) for pattern in _OWNER_STATE_QUESTIONS):
-        return DraftSafetyResult(False, "owner_state_unknown_requires_review")
-
-    if any(re.search(pattern, inbound) for pattern in _MEETING_REQUESTS):
-        return DraftSafetyResult(False, "meeting_decision_requires_owner_review")
 
     if any(re.search(pattern, draft) for pattern in _UNSUPPORTED_OWNER_CLAIMS):
         return DraftSafetyResult(False, "unsupported_owner_claim_requires_review")
+
+    if any(re.search(pattern, draft) for pattern in _MEETING_COMMITMENTS):
+        return DraftSafetyResult(False, "unsupported_meeting_commitment_requires_review")
 
     draft_normalised = _normalise(draft_text)
     if len(draft_normalised) >= 8:
