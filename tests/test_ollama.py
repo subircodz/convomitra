@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import io
 import json
 
 import pytest
 
-from convomitra.llm.ollama import DRAFT_RESPONSE_SCHEMA, OllamaTextGenerator
+from convomitra.llm.ollama import DRAFT_RESPONSE_SCHEMA, OllamaError, OllamaTextGenerator
 
 
 class FakeResponse:
@@ -59,5 +58,5 @@ def test_generator_rejects_empty_completion(monkeypatch) -> None:
         "convomitra.llm.ollama.urlopen",
         lambda *args, **kwargs: FakeResponse({"response": " "}),
     )
-    with pytest.raises(Exception, match="empty or invalid completion"):
+    with pytest.raises(OllamaError, match="empty or invalid completion"):
         OllamaTextGenerator().generate("Return a valid draft.")
