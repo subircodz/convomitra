@@ -289,6 +289,8 @@ Topics related to this project include:
 **Development stage:** Early development
 
 
-### Deterministic draft safety checks
+### Deterministic draft safety and autonomous deflections
 
-Generated reply text is now checked by a provider-independent deterministic layer before it can be marked ready. The initial conservative rules route unknown owner activity/location questions and meeting requests to human review, reject a small set of unsupported first-person state/commitment claims, and flag exact repetitions of contact-authored messages. These checks are intentionally limited lexical safeguards, not a multilingual semantic guarantee. A passing result does not prove every statement is true; automatic sending remains out of scope.
+Generated replies pass through a provider-independent deterministic check. Unknown activity, location, availability, and meeting questions are not automatically escalated just because the owner-specific answer is unknown. The model is instructed to keep the conversation moving with a natural, noncommittal deflection. The check rejects selected unsupported first-person state/location claims, obvious meeting commitments without owner authorisation, and exact repetitions of contact-authored messages.
+
+This enables autonomous handling of routine uncertainty without inventing facts or accepting commitments. The lexical checks cover only selected phrasings and are not a multilingual semantic guarantee. Paraphrased hallucinations may still pass. No WhatsApp dispatch is implemented yet.
