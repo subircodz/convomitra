@@ -182,7 +182,7 @@ You can test the real conversation engine without another person messaging you a
    python -m convomitra.simulator
    ```
 
-4. Choose a synthetic contact profile and type messages at the prompt. Type `/exit` to stop.
+4. Choose an already-added candidate with `--contact-id` and type messages at the prompt. No manual contact profile is required. Type `/exit` to stop.
 
 Historical WhatsApp text exports can be imported for one candidate contact after you explicitly map the two author labels. Preview first, then repeat without `--dry-run` to confirm the import:
 
