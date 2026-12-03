@@ -148,7 +148,7 @@ This project is in active core development. Deterministic policy, persistence, o
 | Group monitoring end to end | Planned; deterministic matching and schedule primitives implemented |
 | Configurable schedule | Schedule evaluation implemented; persistent owner configuration and provider integration remain outstanding |
 | Candidate contact allowlist | Implemented in the provider-independent core and exposed in the simulator CLI; only explicitly added candidates are eligible |
-| Conversation drafting and contact-style evidence | Implemented with SQLite history, relationship-aware prompts, bounded owner-authored examples from the same contact, Ollama adapter, and experimental NVIDIA Nemotron adapter; not connected to WhatsApp |
+| Conversation drafting and contact-style evidence | Live inbound draft pipeline wired to NVIDIA Nemotron Ultra by default, with Ollama as an optional local provider; requires live device testing and model-quality evaluation |
 | Contact communication profiles and bounded context models | Implemented and tested; history persistence and model prompt integration now implemented |
 | Language generation and automatic language detection | Ollama and NVIDIA adapters plus simulator implemented; language quality, automatic detection, and code-switching validation pending. Repeatable synthetic evaluation protocol documented |
 | Dashboard | Initial local dashboard implemented for connector status, live QR pairing, candidate selection, history import, and profile review; full configuration/activity UI remains planned |
