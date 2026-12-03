@@ -4,7 +4,6 @@ import pytest
 
 from convomitra.llm.media import MediaProcessingError, MediaUnderstanding
 from convomitra.llm.media_ingestion import (
-    ConnectorMediaError,
     WhatsAppMediaIngestion,
 )
 
