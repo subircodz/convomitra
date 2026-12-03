@@ -151,6 +151,7 @@ def test_contact_language_evidence_preserves_regional_colloquial_examples() -> N
 
     evidence = build_contact_language_style_evidence(history)
 
+    assert evidence["register_signal"] == "tumi"
     assert evidence["regional_colloquial_markers"] == ["aaisilam"]
     assert evidence["contact_message_examples"] == [
         "Aaske tumader ghorer shaamne aaisilam."
