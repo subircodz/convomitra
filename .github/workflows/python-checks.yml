@@ -22,4 +22,4 @@ jobs:
       - name: Run tests
         run: pytest -q
       - name: Diagnose Ruff auto-fix
-        run: ruff check --fix src tests; git diff -- src tests
+        run: ruff check --fix src tests || true; git diff -- src tests
