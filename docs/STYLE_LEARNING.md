@@ -161,12 +161,12 @@ Only reliably attributed, actually sent owner messages can teach the owner's sty
 The first implementation increment adds a persistent candidate allowlist and automatic style evidence to the existing conversation engine:
 
 - A candidate is an explicitly enabled sender ID in the SQLite approved-contact store. Candidates can be added, listed, or revoked through the local simulator CLI. No manual relationship/tone profile is required to add one.
-- The engine selects up to five safe owner-authored examples from the current contact's bounded history and supplies them to Nemotron as writing-style evidence.
+- The engine selects up to five safe owner-authored examples from the stored history for that exact contact (separately from the latest-message context window) and supplies them to Nemotron as writing-style evidence.
 - Incoming messages are excluded from the style examples. The examples are contact-scoped and are not reused for another sender.
 - The simulator database now persists between runs. Only drafts that the owner confirms were actually sent are stored as owner-authored messages and can become future style examples.
 
 Limitations at this checkpoint:
-- Existing WhatsApp export import and explicit author-mapping preview are not implemented.
+- The importer currently targets WhatsApp Android text-export lines with day/month/year dates and exact two-person author labels. Other export formats, locale variations, and unusual system-message cases need more tests.
 - The current implementation does not create a persistent learned profile or a global owner profile; it infers style from bounded examples at each generation.
 - Live WhatsApp history ingestion and outgoing-message confirmation are not connected.
 - Sensitive-content filtering is currently a conservative lexical screen, not a comprehensive privacy classifier.
