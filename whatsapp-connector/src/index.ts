@@ -334,6 +334,58 @@ function scheduleReconnect() {
   }, 3000);
 }
 
+
+async function requestLiveDraft(message: WAMessage) {
+  const remoteJid = message.key.remoteJid;
+  const messageId = message.key.id;
+  if (!remoteJid || !messageId || message.key.fromMe) return;
+  if (remoteJid.endsWith('@g.us') || remoteJid.endsWith('@broadcast')) return;
+  const node = message.message as Record<string, any> | undefined;
+  if (!node) return;
+  const textBody = typeof node.conversation === 'string'
+    ? node.conversation
+    : (node.extendedTextMessage?.text ?? '');
+  if (typeof textBody !== 'string' || !textBody.trim()) return;
+
+  const mapping = remoteJid.endsWith('@lid')
+    ? db.prepare('SELECT pn FROM lid_pn_mappings WHERE lid=?').get(remoteJid) as { pn: string } | undefined
+    : undefined;
+  const contactJid = mapping?.pn ?? remoteJid;
+  const candidate = db.prepare(
+    'SELECT enabled FROM candidates WHERE jid=?'
+  ).get(contactJid) as { enabled: number } | undefined;
+  if (!candidate || candidate.enabled !== 1) return;
+
+  try {
+    const response = await fetch('http://127.0.0.1:8780/api/inbound', {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + token,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        contactId: contactJid,
+        messageId: remoteJid + ':' + messageId + ':0',
+        text: textBody.trim(),
+        timestamp: Number(message.messageTimestamp ?? Math.floor(Date.now() / 1000))
+      })
+    });
+    const result = await response.json() as Record<string, unknown>;
+    if (!response.ok) {
+      console.warn('Live draft request rejected:', response.status, result.error ?? 'unknown error');
+      return;
+    }
+    if (result.status === 'ready' && result.action === 'reply' && typeof result.text === 'string') {
+      console.log('CONVOMITRA draft for approved contact ' + contactJid + ': ' + result.text);
+      console.log('Draft only. WhatsApp delivery remains disabled.');
+    } else {
+      console.log('CONVOMITRA did not prepare an automatic reply:', result.status, result.reason ?? result.action ?? '');
+    }
+  } catch (error) {
+    console.error('Live draft pipeline unavailable; no message was sent:', error);
+  }
+}
+
 async function connect() {
   const auth = await useMultiFileAuthState(authDir);
   let version: [number, number, number];
@@ -454,6 +506,7 @@ async function connect() {
       for (const message of event.messages) {
         evaluateGroupMessage(message);
         void downloadIncomingMedia(message);
+        void requestLiveDraft(message);
       }
     }
   });
