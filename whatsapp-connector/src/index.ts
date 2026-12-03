@@ -82,7 +82,9 @@ db.exec([
   'CREATE TABLE IF NOT EXISTS media (message_key TEXT PRIMARY KEY, media_path TEXT NOT NULL, mime_type TEXT NOT NULL, file_name TEXT NOT NULL, size_bytes INTEGER NOT NULL, downloaded_at TEXT NOT NULL, FOREIGN KEY (message_key) REFERENCES messages(message_key) ON DELETE CASCADE)',
   'CREATE TABLE IF NOT EXISTS nightly_contact_usage (local_date TEXT NOT NULL, contact_jid TEXT NOT NULL, reserved_at TEXT NOT NULL, PRIMARY KEY (local_date, contact_jid))',
   'CREATE TABLE IF NOT EXISTS connector_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL)',
-  'CREATE TABLE IF NOT EXISTS manual_takeovers (contact_jid TEXT PRIMARY KEY, paused_until INTEGER NOT NULL, updated_at TEXT NOT NULL)'
+  'CREATE TABLE IF NOT EXISTS manual_takeovers (contact_jid TEXT PRIMARY KEY, paused_until INTEGER NOT NULL, updated_at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS group_rules (group_jid TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, keywords_json TEXT NOT NULL DEFAULT \'[]\', match_mode TEXT NOT NULL DEFAULT \'all\', days_json TEXT NOT NULL DEFAULT \'[1,2,3,4,5]\', start_time TEXT NOT NULL DEFAULT \'09:00\', end_time TEXT NOT NULL DEFAULT \'17:00\', timezone TEXT NOT NULL DEFAULT \'Asia/Kolkata\', updated_at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS group_match_events (message_key TEXT PRIMARY KEY, group_jid TEXT NOT NULL, sender_jid TEXT NOT NULL, matched_keywords_json TEXT NOT NULL, matched_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'matched_dry_run\')'
 ].join(';'));
 
 const settingInsert = db.prepare('INSERT OR IGNORE INTO connector_settings (setting_key,setting_value) VALUES (?,?)');
@@ -231,6 +233,51 @@ function saveMessages(items: WAMessage[], source: string) {
   });
   tx(items);
 }
+
+function isInsideGroupWindow(rule: { days_json: string; start_time: string; end_time: string; timezone: string }, date = new Date()): boolean {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: rule.timezone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  const dayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  const day = dayMap[values.weekday];
+  const now = Number(values.hour) * 60 + Number(values.minute);
+  const start = parseClock(rule.start_time), end = parseClock(rule.end_time);
+  const days = JSON.parse(rule.days_json) as number[];
+  if (start < end) return days.includes(day) && now >= start && now < end;
+  const previousDay = (day + 6) % 7;
+  return (days.includes(day) && now >= start) || (days.includes(previousDay) && now < end);
+}
+function evaluateGroupMessage(message: WAMessage) {
+  const jid = message.key.remoteJid;
+  const id = message.key.id;
+  if (!jid?.endsWith('@g.us') || !id || message.key.fromMe || !message.message) return;
+  const row = db.prepare('SELECT group_jid,enabled,keywords_json,match_mode,days_json,start_time,end_time,timezone FROM group_rules WHERE group_jid=? AND enabled=1').get(jid) as { group_jid: string; enabled: number; keywords_json: string; match_mode: string; days_json: string; start_time: string; end_time: string; timezone: string } | undefined;
+  if (!row || !isInsideGroupWindow(row)) return;
+  const node = message.message as Record<string, any>;
+  const bodyText = typeof node.conversation === 'string' ? node.conversation : (node.extendedTextMessage?.text ?? '');
+  if (!bodyText.trim()) return;
+  const keywords = (JSON.parse(row.keywords_json) as string[]).map(value => value.trim()).filter(Boolean);
+  if (!keywords.length) return;
+  const normalized = bodyText.toLocaleLowerCase();
+  const matched = keywords.filter(keyword => normalized.includes(keyword.toLocaleLowerCase()));
+  const isMatch = row.match_mode === 'any' ? matched.length > 0 : matched.length === keywords.length;
+  if (!isMatch) return;
+  const messageKey = jid + ':' + id + ':0';
+  db.prepare('INSERT OR IGNORE INTO group_match_events (message_key,group_jid,sender_jid,matched_keywords_json,matched_at,status) VALUES (?,?,?,?,?,?)')
+    .run(messageKey, jid, message.key.participant ?? '', JSON.stringify(matched), new Date().toISOString(), 'matched_dry_run');
+}
+async function refreshGroupNames() {
+  if (!sock) return;
+  const rows = db.prepare("SELECT jid FROM chats WHERE is_group=1").all() as { jid: string }[];
+  for (const row of rows) {
+    try {
+      const metadata = await sock.groupMetadata(row.jid);
+      if (metadata?.subject) chatUpsert.run({ jid: row.jid, name: metadata.subject, is_group: 1, last_message_at: null, updated_at: new Date().toISOString() });
+    } catch (error) {
+      console.warn('Could not refresh group metadata for ' + row.jid + ':', error instanceof Error ? error.message : error);
+    }
+  }
+}
+
 function getManualPause(jid: string) {
   const row = db.prepare('SELECT paused_until FROM manual_takeovers WHERE contact_jid=?').get(jid) as { paused_until: number } | undefined;
   if (!row) return null;
@@ -346,6 +393,7 @@ async function connect() {
       void syncLidPnMappingsFromSession().catch(error => {
         console.error('Could not recover LID-PN mappings from the existing session:', error);
       });
+      void refreshGroupNames();
     }
     if (update.connection === 'close') {
       connected = false;
@@ -400,7 +448,10 @@ async function connect() {
   sock.ev.on('messages.upsert', event => {
     saveMessages(event.messages, event.type === 'notify' ? 'live' : 'history');
     if (event.type === 'notify') {
-      for (const message of event.messages) void downloadIncomingMedia(message);
+      for (const message of event.messages) {
+        evaluateGroupMessage(message);
+        void downloadIncomingMedia(message);
+      }
     }
   });
 }
@@ -453,6 +504,36 @@ const server = createServer(async (req, res) => {
         connected, ownerJid: ownerJid || null, operatingMode, outboundDispatchEnabled,
         overnight: { enabled: scheduleEnabled, timezone, start: activeStart, end: activeEnd, maxDistinctContacts: maxNightlyContacts, usedDistinctContacts: used }
       });
+    }
+    if (req.method === 'GET' && url.pathname === '/groups') {
+      await refreshGroupNames();
+      const rows = db.prepare(`SELECT c.jid,c.name,c.last_message_at,COALESCE(r.enabled,0) AS enabled,COALESCE(r.keywords_json,'[]') AS keywords_json,COALESCE(r.match_mode,'all') AS match_mode,COALESCE(r.days_json,'[1,2,3,4,5]') AS days_json,COALESCE(r.start_time,'09:00') AS start_time,COALESCE(r.end_time,'17:00') AS end_time,COALESCE(r.timezone,'Asia/Kolkata') AS timezone,(SELECT COUNT(*) FROM group_match_events e WHERE e.group_jid=c.jid) AS matched_messages FROM chats c LEFT JOIN group_rules r ON r.group_jid=c.jid WHERE c.is_group=1 ORDER BY COALESCE(c.name,c.jid)`).all();
+      return sendJson(res, 200, rows);
+    }
+    if (req.method === 'GET' && url.pathname === '/groups/matches') {
+      const rows = db.prepare('SELECT message_key,group_jid,sender_jid,matched_keywords_json,matched_at,status FROM group_match_events ORDER BY matched_at DESC LIMIT 100').all();
+      return sendJson(res, 200, rows);
+    }
+    if (req.method === 'POST' && parts.length === 3 && parts[0] === 'groups' && parts[2] === 'rule') {
+      const jid = parts[1];
+      if (!jid.endsWith('@g.us') || !db.prepare('SELECT jid FROM chats WHERE jid=? AND is_group=1').get(jid)) return sendJson(res, 404, { error: 'WhatsApp group not found in synced chats.' });
+      const data = await body(req);
+      const enabled = data.enabled === true;
+      const keywords = Array.isArray(data.keywords) ? data.keywords.map(value => String(value).trim()).filter(Boolean) : [];
+      if (enabled && keywords.length === 0) throw new Error('Add at least one keyword before enabling this group.');
+      if (keywords.some(value => value.length > 80) || keywords.length > 20) throw new Error('Use up to 20 keywords, each no longer than 80 characters.');
+      const matchMode = data.matchMode === 'any' ? 'any' : 'all';
+      const days = Array.isArray(data.days) ? [...new Set(data.days.map(Number))] : [1,2,3,4,5];
+      if (days.some(day => !Number.isInteger(day) || day < 0 || day > 6) || days.length === 0) throw new Error('Select at least one valid weekday (0=Sunday through 6=Saturday).');
+      const start = typeof data.start === 'string' ? data.start : '09:00';
+      const end = typeof data.end === 'string' ? data.end : '17:00';
+      parseClock(start); parseClock(end);
+      if (start === end) throw new Error('Group monitoring start and end times cannot be equal.');
+      const zone = typeof data.timezone === 'string' ? data.timezone.trim() : 'Asia/Kolkata';
+      try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); } catch { throw new Error('Unknown group monitoring timezone: ' + zone); }
+      db.prepare('INSERT INTO group_rules (group_jid,enabled,keywords_json,match_mode,days_json,start_time,end_time,timezone,updated_at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(group_jid) DO UPDATE SET enabled=excluded.enabled,keywords_json=excluded.keywords_json,match_mode=excluded.match_mode,days_json=excluded.days_json,start_time=excluded.start_time,end_time=excluded.end_time,timezone=excluded.timezone,updated_at=excluded.updated_at')
+        .run(jid, enabled ? 1 : 0, JSON.stringify(keywords), matchMode, JSON.stringify(days), start, end, zone, new Date().toISOString());
+      return sendJson(res, 200, { saved: true, groupJid: jid, enabled, keywords, matchMode, days, start, end, timezone: zone });
     }
     if (req.method === 'GET' && url.pathname === '/contacts') {
       const rows = db.prepare(`SELECT c.jid,c.name,c.notify,c.verified_name,CASE WHEN a.enabled=1 THEN 1 ELSE 0 END AS auto_reply_candidate FROM contacts c LEFT JOIN candidates a ON a.jid=c.jid ORDER BY COALESCE(NULLIF(c.name,''),NULLIF(c.notify,''),c.jid)`).all();
