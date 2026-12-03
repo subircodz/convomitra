@@ -15,9 +15,10 @@ const mediaDir = path.join(dataDir, 'media');
 const tokenPath = path.join(dataDir, 'api-token');
 const port = Number(process.env.CONVOMITRA_CONNECTOR_PORT ?? 8765);
 const host = '127.0.0.1';
-const timezone = process.env.CONVOMITRA_TIMEZONE ?? 'Asia/Kolkata';
-const activeStart = process.env.CONVOMITRA_ACTIVE_START ?? '02:30';
-const activeEnd = process.env.CONVOMITRA_ACTIVE_END ?? '07:30';
+let timezone = process.env.CONVOMITRA_TIMEZONE ?? 'Asia/Kolkata';
+let activeStart = process.env.CONVOMITRA_ACTIVE_START ?? '02:30';
+let activeEnd = process.env.CONVOMITRA_ACTIVE_END ?? '07:30';
+let scheduleEnabled = true;
 const configuredContactLimit = Number(process.env.CONVOMITRA_MAX_NIGHTLY_CONTACTS ?? 5);
 const maxNightlyContacts = Number.isFinite(configuredContactLimit) ? Math.min(5, Math.max(1, Math.floor(configuredContactLimit))) : 5;
 const mediaRetentionDays = Math.max(1, Number(process.env.CONVOMITRA_MEDIA_RETENTION_DAYS ?? 7));
@@ -43,6 +44,7 @@ function parseClock(value: string): number {
   return hour * 60 + minute;
 }
 function isInsideActiveWindow(date = new Date()): boolean {
+  if (!scheduleEnabled) return false;
   const now = localMinuteOfDay(date);
   const start = parseClock(activeStart);
   const end = parseClock(activeEnd);
@@ -74,8 +76,20 @@ db.exec([
   'CREATE INDEX IF NOT EXISTS idx_messages_chat_time ON messages(chat_jid, timestamp DESC)',
   'CREATE TABLE IF NOT EXISTS candidates (jid TEXT PRIMARY KEY, enabled INTEGER NOT NULL, selected_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS media (message_key TEXT PRIMARY KEY, media_path TEXT NOT NULL, mime_type TEXT NOT NULL, file_name TEXT NOT NULL, size_bytes INTEGER NOT NULL, downloaded_at TEXT NOT NULL, FOREIGN KEY (message_key) REFERENCES messages(message_key) ON DELETE CASCADE)',
-  'CREATE TABLE IF NOT EXISTS nightly_contact_usage (local_date TEXT NOT NULL, contact_jid TEXT NOT NULL, reserved_at TEXT NOT NULL, PRIMARY KEY (local_date, contact_jid))'
+  'CREATE TABLE IF NOT EXISTS nightly_contact_usage (local_date TEXT NOT NULL, contact_jid TEXT NOT NULL, reserved_at TEXT NOT NULL, PRIMARY KEY (local_date, contact_jid))',
+  'CREATE TABLE IF NOT EXISTS connector_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL)'
 ].join(';'));
+
+const settingInsert = db.prepare('INSERT OR IGNORE INTO connector_settings (setting_key,setting_value) VALUES (?,?)');
+settingInsert.run('timezone', timezone);
+settingInsert.run('active_start', activeStart);
+settingInsert.run('active_end', activeEnd);
+settingInsert.run('schedule_enabled', 'true');
+const savedSettings = new Map((db.prepare('SELECT setting_key,setting_value FROM connector_settings').all() as {setting_key:string;setting_value:string}[]).map(row => [row.setting_key,row.setting_value]));
+timezone = savedSettings.get('timezone') ?? timezone;
+activeStart = savedSettings.get('active_start') ?? activeStart;
+activeEnd = savedSettings.get('active_end') ?? activeEnd;
+scheduleEnabled = savedSettings.get('schedule_enabled') !== 'false';
 
 const mediaRows = db.prepare('SELECT message_key,media_path,downloaded_at FROM media').all() as { message_key: string; media_path: string; downloaded_at: string }[];
 const mediaCutoff = Date.now() - mediaRetentionDays * 24 * 60 * 60 * 1000;
@@ -367,11 +381,33 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/pairing') {
       return sendJson(res, 200, { status: pairingStatus, qr: pairingQr, updatedAt: pairingUpdatedAt });
     }
+    if (req.method === 'GET' && url.pathname === '/settings') {
+      return sendJson(res, 200, { schedule: { enabled: scheduleEnabled, start: activeStart, end: activeEnd, timezone } });
+    }
+    if (req.method === 'POST' && url.pathname === '/settings') {
+      const data = await body(req);
+      const enabled = data.enabled;
+      const start = typeof data.start === 'string' ? data.start : activeStart;
+      const end = typeof data.end === 'string' ? data.end : activeEnd;
+      const zone = typeof data.timezone === 'string' ? data.timezone.trim() : timezone;
+      if (typeof enabled !== 'boolean') throw new Error('Schedule enabled must be true or false.');
+      parseClock(start); parseClock(end);
+      if (start === end) throw new Error('Start and end times cannot be equal.');
+      if (!zone || zone.length > 80) throw new Error('A valid IANA timezone is required.');
+      try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); } catch { throw new Error('Unknown timezone: ' + zone); }
+      const save = db.prepare('INSERT INTO connector_settings (setting_key,setting_value) VALUES (?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value');
+      const tx = db.transaction(() => {
+        save.run('schedule_enabled', String(enabled)); save.run('active_start', start);
+        save.run('active_end', end); save.run('timezone', zone);
+      });
+      tx(); scheduleEnabled = enabled; activeStart = start; activeEnd = end; timezone = zone;
+      return sendJson(res, 200, { schedule: { enabled, start, end, timezone } });
+    }
     if (req.method === 'GET' && url.pathname === '/health') {
       const used = (db.prepare('SELECT COUNT(*) AS count FROM nightly_contact_usage WHERE local_date=?').get(localDateKey()) as { count: number }).count;
       return sendJson(res, 200, {
         connected, ownerJid: ownerJid || null,
-        overnight: { timezone, start: activeStart, end: activeEnd, maxDistinctContacts: maxNightlyContacts, usedDistinctContacts: used }
+        overnight: { enabled: scheduleEnabled, timezone, start: activeStart, end: activeEnd, maxDistinctContacts: maxNightlyContacts, usedDistinctContacts: used }
       });
     }
     if (req.method === 'GET' && url.pathname === '/contacts') {
@@ -442,7 +478,7 @@ server.listen(port, host, () => {
   console.log('CONVOMITRA connector API listening on http://' + host + ':' + port);
   console.log('API token file: ' + tokenPath);
   console.log('Unofficial linked-device integration. Use at your own risk.');
-  console.log('Overnight window: ' + activeStart + '-' + activeEnd + ' ' + timezone + '; maximum distinct contacts: ' + maxNightlyContacts + '.');
+  console.log('Reply window: ' + (scheduleEnabled ? activeStart + '-' + activeEnd + ' ' + timezone : 'disabled') + '; maximum distinct contacts: ' + maxNightlyContacts + '.');
   console.log('Incoming live media is downloaded locally for downstream image/audio/video understanding.');
   void connect().catch(error => {
     console.error('Connector startup failed:', error);
