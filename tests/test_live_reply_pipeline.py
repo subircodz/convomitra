@@ -40,7 +40,11 @@ def test_live_inbound_uses_approved_review_profile_and_contact_owner_style(
     monkeypatch.setattr(
         dashboard,
         "connector_request",
-        lambda path: [{"jid": "friend@s.whatsapp.net", "auto_reply_candidate": True}],
+        lambda path: [{
+            "jid": "friend@s.whatsapp.net",
+            "auto_reply_candidate": True,
+            "auto_reply_enabled": True,
+        }],
     )
     monkeypatch.setattr(dashboard, "sync_selected_history", lambda **kwargs: None)
     monkeypatch.setattr(
@@ -86,6 +90,7 @@ def test_live_inbound_uses_approved_review_profile_and_contact_owner_style(
     assert result["action"] == "reply"
     assert result["text"] == "Tumi bolo, ki khobor?"
     assert result["sent"] is False
+    assert result["autoReplyEnabled"] is True
     saved_profile = ContactProfileStore(database).get(contact_id)
     assert saved_profile is not None
     assert saved_profile.relationship.value == "close_friend"
