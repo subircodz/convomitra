@@ -18,7 +18,8 @@ const host = '127.0.0.1';
 const timezone = process.env.CONVOMITRA_TIMEZONE ?? 'Asia/Kolkata';
 const activeStart = process.env.CONVOMITRA_ACTIVE_START ?? '02:30';
 const activeEnd = process.env.CONVOMITRA_ACTIVE_END ?? '07:30';
-const maxNightlyContacts = Math.min(5, Math.max(1, Number(process.env.CONVOMITRA_MAX_NIGHTLY_CONTACTS ?? 5)));
+const configuredContactLimit = Number(process.env.CONVOMITRA_MAX_NIGHTLY_CONTACTS ?? 5);
+const maxNightlyContacts = Number.isFinite(configuredContactLimit) ? Math.min(5, Math.max(1, Math.floor(configuredContactLimit))) : 5;
 const mediaRetentionDays = Math.max(1, Number(process.env.CONVOMITRA_MEDIA_RETENTION_DAYS ?? 7));
 
 function localDateKey(date = new Date()): string {
@@ -72,6 +73,15 @@ db.exec([
   'CREATE TABLE IF NOT EXISTS media (message_key TEXT PRIMARY KEY, media_path TEXT NOT NULL, mime_type TEXT NOT NULL, file_name TEXT NOT NULL, size_bytes INTEGER NOT NULL, downloaded_at TEXT NOT NULL, FOREIGN KEY (message_key) REFERENCES messages(message_key) ON DELETE CASCADE)',
   'CREATE TABLE IF NOT EXISTS nightly_contact_usage (local_date TEXT NOT NULL, contact_jid TEXT NOT NULL, reserved_at TEXT NOT NULL, PRIMARY KEY (local_date, contact_jid))'
 ].join(';'));
+
+const mediaRows = db.prepare('SELECT message_key,media_path,downloaded_at FROM media').all() as { message_key: string; media_path: string; downloaded_at: string }[];
+const mediaCutoff = Date.now() - mediaRetentionDays * 24 * 60 * 60 * 1000;
+for (const item of mediaRows) {
+  if (Date.parse(item.downloaded_at) < mediaCutoff) {
+    await rm(item.media_path, { force: true });
+    db.prepare('DELETE FROM media WHERE message_key=?').run(item.message_key);
+  }
+}
 
 const contactUpsert = db.prepare('INSERT INTO contacts (jid,name,notify,verified_name,updated_at) VALUES (@jid,@name,@notify,@verified_name,@updated_at) ON CONFLICT(jid) DO UPDATE SET name=CASE WHEN excluded.name<>"" THEN excluded.name ELSE contacts.name END, notify=CASE WHEN excluded.notify<>"" THEN excluded.notify ELSE contacts.notify END, verified_name=CASE WHEN excluded.verified_name<>"" THEN excluded.verified_name ELSE contacts.verified_name END, updated_at=excluded.updated_at');
 const chatUpsert = db.prepare('INSERT INTO chats (jid,name,is_group,last_message_at,updated_at) VALUES (@jid,@name,@is_group,@last_message_at,@updated_at) ON CONFLICT(jid) DO UPDATE SET name=CASE WHEN excluded.name<>"" THEN excluded.name ELSE chats.name END, is_group=excluded.is_group, last_message_at=COALESCE(excluded.last_message_at,chats.last_message_at), updated_at=excluded.updated_at');
