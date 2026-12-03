@@ -298,7 +298,12 @@ class ConversationEngine:
 
         if action is DraftAction.REPLY:
             if not isinstance(text, str) or not text.strip() or reaction is not None:
-                raise ConversationEngineError("Reply action requires text only.")
+                raise ConversationEngineError(
+                    "Reply action requires text only "
+                    f"(text_type={type(text).__name__}, "
+                    f"text_nonempty={isinstance(text, str) and bool(text.strip())}, "
+                    f"reaction_type={type(reaction).__name__})."
+                )
             safety = validate_reply_draft(
                 inbound_text=message.text,
                 draft_text=text.strip(),
