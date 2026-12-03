@@ -218,8 +218,12 @@ function saveMessages(items: WAMessage[], source: string) {
       // History imports never create a takeover. The 60-minute pause is reset by each manual reply.
       if (source === 'live' && message.key.fromMe === true && message.key.remoteJid && !message.key.remoteJid.endsWith('@g.us') && !message.key.remoteJid.endsWith('@broadcast')) {
         const now = Date.now();
-        db.prepare('INSERT INTO manual_takeovers (contact_jid,paused_until,updated_at) VALUES (?,?,?) ON CONFLICT(contact_jid) DO UPDATE SET paused_until=excluded.paused_until, updated_at=excluded.updated_at')
-          .run(message.key.remoteJid, now + manualTakeoverPauseMs, new Date(now).toISOString());
+        const pauseUntil = now + manualTakeoverPauseMs;
+        const updatedAt = new Date(now).toISOString();
+        const phoneMapping = db.prepare('SELECT pn FROM lid_pn_mappings WHERE lid=?').get(message.key.remoteJid) as { pn: string } | undefined;
+        const upsertPause = db.prepare('INSERT INTO manual_takeovers (contact_jid,paused_until,updated_at) VALUES (?,?,?) ON CONFLICT(contact_jid) DO UPDATE SET paused_until=excluded.paused_until, updated_at=excluded.updated_at');
+        upsertPause.run(message.key.remoteJid, pauseUntil, updatedAt);
+        if (phoneMapping?.pn) upsertPause.run(phoneMapping.pn, pauseUntil, updatedAt);
       }
     }
   });
