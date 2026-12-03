@@ -115,12 +115,14 @@ Progress:
 - Conversation engine implemented: it checks explicit contact approval and sender classification, loads the contact profile and recent history, and only then asks the model for a structured reply/reaction/no-response/review decision.
 - Prompt policy applies relationship tone, language preference, humour and teasing permissions, grounding rules, and human-review guidance.
 - Ollama adapter implemented using the Python standard library, defaulting to phi3:mini. No network/model calls run in CI.
+- Interactive local conversation simulator implemented. It creates an isolated temporary database, configures a synthetic approved contact, runs the actual conversation engine against a selected local Ollama model, and preserves simulated owner replies as context for multi-turn tests. It has no WhatsApp connection or send operation.
 - Drafting is separate from sending. The engine exposes no WhatsApp send operation; conservative profiles require owner review.
 
 Deliverables:
 - Connect the history store to an actual permitted inbound provider once integration feasibility is established.
 - Language and tone adaptation for English, Hinglish, Romanised Bengali, Assamese script, and Romanised Assamese, with an Auto preference.
 - Validate Ollama generation against the owner's local phi3:mini runtime and tune prompt/output reliability.
+- Exercise synthetic elder, manager, friend, and close-friend conversations through the local simulator, then assess language quality and grounding.
 - Grounding rules that prevent fabricated personal facts.
 - Conservative handling of uncertain intent and sensitive exchanges.
 - Separate decisions for text reply, reaction, no response, and human review.
