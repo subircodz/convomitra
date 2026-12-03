@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from convomitra.core.communication import ConversationMessage
+from convomitra.core.communication import ContactCommunicationProfile, ConversationMessage
 from convomitra.core.style_context import build_contact_style_evidence
 
 
