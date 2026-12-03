@@ -28,6 +28,7 @@ def make_connector_db(path: Path) -> None:
                 from_me INTEGER, timestamp INTEGER, message_type TEXT, text TEXT, source TEXT
             );
             CREATE TABLE candidates (jid TEXT PRIMARY KEY, enabled INTEGER, selected_at TEXT);
+            CREATE TABLE lid_pn_mappings (pn TEXT PRIMARY KEY, lid TEXT NOT NULL);
         """)
         db.executemany(
             "INSERT INTO contacts VALUES (?, ?, '', '', 'now')",
