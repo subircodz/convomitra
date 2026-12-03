@@ -4,7 +4,7 @@
 
 The Python importer reads the connector's SQLite database in read-only mode. It imports messages only for rows in the connector's explicit, enabled candidate list and only where the chat is private (is_group = 0). It preserves message IDs, sender direction, timestamps, and chronological order. Re-running the import is idempotent.
 
-The importer writes to a separate application SQLite database. It does not modify or delete the connector database. The first import also adds those explicitly selected candidate IDs to the Python approved-contact store.
+The importer writes to a separate application SQLite database. It does not modify or delete the connector database. Candidate selection and history import do not approve a contact; only an explicitly approved profile review enables drafting.
 
 ## Style profile inference
 
@@ -50,6 +50,9 @@ Paths can be overridden with:
 - CONVOMITRA_APP_DB
 - CONVOMITRA_CONNECTOR_URL
 - CONVOMITRA_DASHBOARD_PORT
+- CONVOMITRA_OLLAMA_MODEL (default: phi3:mini)
+- CONVOMITRA_OLLAMA_URL (default: http://127.0.0.1:11434)
+- CONVOMITRA_OLLAMA_TIMEOUT (default: 90 seconds)
 
 The default application database is ~/.local/share/convomitra/convomitra.sqlite3.
 
@@ -58,7 +61,9 @@ The default application database is ~/.local/share/convomitra/convomitra.sqlite3
 - QR pairing and real history sync must be tested on the owner's device.
 - WhatsApp may provide only a limited history window. A successful sync is not proof that every old message was received.
 - Historical media backfill is not implemented by this importer.
-- This dashboard does not send WhatsApp messages.
-- Inferred profile overrides are saved for review but are not yet wired into the live conversation prompt. That is a separate integration step.
+- Live inbound text from an enabled private candidate is forwarded to the local Python draft pipeline. The pipeline checks the Python approval store, imports the latest available history while excluding the triggering event, applies the reviewed contact profile, and asks the configured local Ollama model for a draft.
+- A draft is printed in the connector terminal. `ready` means a draft passed deterministic checks, not that it was delivered.
+- WhatsApp outbound dispatch remains hard-disabled in the connector. The dashboard operating-mode setting does not override this hard block. No automatic WhatsApp reply is sent by this implementation.
+- Group, broadcast, unselected, and unapproved contacts are excluded from the live drafting pipeline. Media-only messages are skipped for now.
 - No message text is sent to NVIDIA or another hosted model by this importer or style analyser.
 - The connector itself is unofficial and carries platform/account risk. No ban-safe guarantee is possible.
