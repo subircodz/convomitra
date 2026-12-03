@@ -94,6 +94,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return
             if self.path == "/api/contacts":
                 return self._json(200, connector_request("/contacts"))
+            if self.path == "/api/groups":
+                return self._json(200, connector_request("/groups"))
+            if self.path == "/api/groups/matches":
+                return self._json(200, connector_request("/groups/matches"))
             if self.path == "/api/profiles":
                 profiles = StyleProfileReviewStore(APP_DB).list_reviews()
                 contacts = connector_request("/contacts")
@@ -130,6 +134,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if self.path == "/api/automation/mode":
                 data = self._body()
                 result = connector_request("/automation/mode", method="POST", payload=data)
+                return self._json(200, result)
+            if self.path.startswith("/api/groups/") and self.path.endswith("/rule"):
+                group_jid = unquote(self.path[len("/api/groups/"):-len("/rule")].strip("/"))
+                data = self._body()
+                result = connector_request("/groups/" + group_jid + "/rule", method="POST", payload=data)
                 return self._json(200, result)
             if self.path == "/api/sync-history":
                 result = sync_selected_history(
