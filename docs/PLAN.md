@@ -111,18 +111,27 @@ Progress:
 - Missing profiles default to respectful, non-playful, conservative behavior.
 - Bounded chronological conversation-context models implemented. Context must end with an inbound message from the relevant contact.
 - Profile persistence is separate from contact approval. Saving a profile never approves a sender.
+- SQLite conversation history implemented, isolated by provider and contact, with duplicate event protection and bounded chronological reads.
+- Conversation engine implemented: it checks explicit contact approval and sender classification, loads the contact profile and recent history, and only then asks the model for a structured reply/reaction/no-response/review decision.
+- Prompt policy applies relationship tone, language preference, humour and teasing permissions, grounding rules, and human-review guidance.
+- Ollama adapter implemented using the Python standard library, defaulting to phi3:mini. No network/model calls run in CI.
+- Drafting is separate from sending. The engine exposes no WhatsApp send operation; conservative profiles require owner review.
 
 Deliverables:
-- Conversation context interface that reads relevant history before response generation.
+- Connect the history store to an actual permitted inbound provider once integration feasibility is established.
 - Language and tone adaptation for English, Hinglish, Romanised Bengali, Assamese script, and Romanised Assamese, with an Auto preference.
-- Local model adapter, initially evaluating Ollama.
+- Validate Ollama generation against the owner's local phi3:mini runtime and tune prompt/output reliability.
 - Grounding rules that prevent fabricated personal facts.
 - Conservative handling of uncertain intent and sensitive exchanges.
 - Separate decisions for text reply, reaction, no response, and human review.
 
 Acceptance criteria:
 - The assistant only responds to approved inbound private messages, using the Stage 2 contact policy.
-- The relevant conversation history is loaded before response generation and ends with the latest inbound message.
+- The relevant stored conversation history is loaded before response generation and ends with the latest inbound message.
+- Unapproved contacts and business/unknown sender classifications never reach the model.
+- The engine returns a structured draft decision and has no direct send capability.
+- Invalid model output fails closed.
+- Conservative autonomy requires owner review.
 - Contact-specific relationship and tone settings are applied before generation.
 - Elders and managers receive respectful or professional defaults, without automatic teasing.
 - An unconfigured contact receives conservative, respectful defaults.

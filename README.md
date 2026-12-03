@@ -8,7 +8,7 @@
 
 CONVOMITRA is a planned self-hosted AI-powered personal communication assistant for WhatsApp. It is being designed to help a person manage selected conversations with configurable rules, contact controls, language-aware responses, and clear safeguards.
 
-> **Project status:** Early development. Provider-independent policy, state, safety, and delivery-recovery components are being implemented and tested. The WhatsApp adapter, AI conversation engine, and dashboard are not production-ready. Feature descriptions below distinguish implemented core components from planned end-to-end capabilities.
+> **Project status:** Early development. Provider-independent policy, state, safety, and delivery-recovery components are being implemented and tested. The WhatsApp adapter and dashboard are not production-ready. A provider-independent conversation engine, SQLite history store, and optional Ollama adapter are implemented, but no live WhatsApp history source or automatic sending is connected. Feature descriptions below distinguish implemented core components from planned end-to-end capabilities.
 
 ## What is CONVOMITRA?
 
@@ -147,9 +147,10 @@ This project is in active core development. Deterministic policy, persistence, o
 | WhatsApp integration | Under investigation |
 | Group monitoring end to end | Planned; deterministic matching and schedule primitives implemented |
 | Configurable schedule | Schedule evaluation implemented; persistent owner configuration and provider integration remain outstanding |
-| Approved-contact policy | Implemented in the provider-independent core; AI conversation assistant not started |
-| Contact communication profiles and bounded context models | Implemented and tested; not yet connected to a language model or message store |
-| Language generation and automatic language detection | Not implemented |
+| Approved-contact policy | Implemented in the provider-independent core |
+| Profile-aware conversation drafting | Implemented with SQLite history, relationship-specific prompts, conservative action parsing, and Ollama adapter; not connected to WhatsApp |
+| Contact communication profiles and bounded context models | Implemented and tested; history persistence and model prompt integration now implemented |
+| Language generation and automatic language detection | Ollama adapter and profile-aware prompting implemented; automatic detection, code-switching quality, and live model validation pending |
 | Dashboard | Design direction documented, implementation not started |
 | Audit logging and emergency stop | Implemented in the provider-independent core and tested |
 | Outbound delivery state and conservative retry controls | Implemented in the provider-independent core and tested; not yet connected to a provider |
@@ -207,7 +208,7 @@ No third-party automation approach can guarantee that an account will never be r
 
 ### Does CONVOMITRA use a cloud AI service?
 
-The proposed design includes optional local model support through Ollama. The final AI configuration has not yet been implemented or finalized.
+The project includes an optional Ollama adapter that defaults to the local phi3:mini model. It has not yet been validated against your running Ollama instance, and it does not send WhatsApp messages.
 
 ## Dashboard design direction
 

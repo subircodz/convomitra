@@ -1,0 +1,218 @@
+import json
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from convomitra.core.communication import (
+    ContactCommunicationProfile, ConversationMessage, Relationship,
+)
+from convomitra.core.contact_policy import SenderKind
+from convomitra.core.contact_profiles import ContactProfileStore
+from convomitra.core.contacts import ApprovedContactStore
+from convomitra.core.conversation_engine import (
+    ConversationEngine, ConversationEngineError, DraftAction, DraftStatus,
+)
+from convomitra.core.conversation_history import ConversationHistoryStore
+
+
+class FakeGenerator:
+    def __init__(self, response: str) -> None:
+        self.response = response
+        self.prompts: list[str] = []
+
+    def generate(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        return self.response
+
+
+def make_message(message_id: str, contact: str, content: str, minute: int) -> ConversationMessage:
+    return ConversationMessage(
+        message_id=message_id, sender_id=contact, text=content,
+        sent_at=datetime(2026, 12, 3, tzinfo=UTC) + timedelta(minutes=minute),
+        is_from_owner=False,
+    )
+
+
+def setup_engine(tmp_path, response: dict, relationship=Relationship.MANAGER):
+    database = tmp_path / "convomitra.sqlite3"
+    approved = ApprovedContactStore(database)
+    approved.approve("contact-1")
+    profiles = ContactProfileStore(database)
+    profiles.save(ContactCommunicationProfile.for_relationship("contact-1", relationship))
+    history = ConversationHistoryStore(database)
+    generator = FakeGenerator(json.dumps(response))
+    engine = ConversationEngine(
+        provider="test", approved_contacts=approved, profiles=profiles,
+        history=history, generator=generator,
+    )
+    return engine, generator
+
+
+def test_engine_reads_history_and_manager_profile_before_generation(tmp_path) -> None:
+    engine, generator = setup_engine(
+        tmp_path,
+        {"action": "reply", "text": "Certainly. I will share the update shortly.", "reaction": None},
+    )
+    prior = ConversationMessage(
+        message_id="old", sender_id="owner", text="I am reviewing the report.",
+        sent_at=datetime(2026, 12, 3, tzinfo=UTC), is_from_owner=True,
+    )
+    engine.history.add_message(provider="test", contact_id="contact-1", message=prior)
+    draft = engine.draft_for_inbound(
+        make_message("inbound", "contact-1", "Please send the report.", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    prompt = generator.prompts[0]
+    assert '"relationship": "manager"' in prompt
+    assert '"tone": "professional"' in prompt
+    assert "I am reviewing the report." in prompt
+    assert "Please send the report." in prompt
+    assert draft.status is DraftStatus.READY
+    assert draft.text == "Certainly. I will share the update shortly."
+
+
+def test_friend_profile_controls_playfulness_and_elder_profile_blocks_it(tmp_path) -> None:
+    engine, generator = setup_engine(
+        tmp_path, {"action": "reply", "text": "Haha, you are impossible!", "reaction": None},
+        relationship=Relationship.CLOSE_FRIEND,
+    )
+    result = engine.draft_for_inbound(
+        make_message("inbound", "contact-1", "You are late again!", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert '"allow_teasing": true' in generator.prompts[0]
+    assert result.status is DraftStatus.READY
+
+    elder_engine, elder_generator = setup_engine(
+        tmp_path / "elder",
+        {"action": "reply", "text": "I understand. Thank you.", "reaction": None},
+        relationship=Relationship.ELDER,
+    )
+    elder_result = elder_engine.draft_for_inbound(
+        make_message("elder-inbound", "contact-1", "How are you?", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert '"tone": "respectful"' in elder_generator.prompts[0]
+    assert '"allow_teasing": false' in elder_generator.prompts[0]
+    assert elder_result.status is DraftStatus.READY
+
+
+def test_unapproved_or_unknown_senders_never_reach_model(tmp_path) -> None:
+    engine, generator = setup_engine(tmp_path, {"action": "no_response"})
+    result = engine.draft_for_inbound(
+        make_message("unapproved", "stranger", "Hello", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert result.status is DraftStatus.SKIPPED
+    assert not generator.prompts
+
+
+def test_business_and_unknown_sender_classifications_are_skipped(tmp_path) -> None:
+    engine, generator = setup_engine(tmp_path, {"action": "no_response"})
+    for kind in (SenderKind.BUSINESS, SenderKind.UNKNOWN):
+        result = engine.draft_for_inbound(
+            make_message(f"message-{kind.value}", "contact-1", "Hi", 1),
+            sender_kind=kind,
+        )
+        assert result.status is DraftStatus.SKIPPED
+    assert not generator.prompts
+
+
+def test_conservative_profile_requires_owner_review(tmp_path) -> None:
+    engine, _ = setup_engine(
+        tmp_path, {"action": "reply", "text": "Hello", "reaction": None}
+    )
+    engine.profiles.save(ContactCommunicationProfile(contact_id="contact-1"))
+    result = engine.draft_for_inbound(
+        make_message("inbound", "contact-1", "Hello", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert result.status is DraftStatus.REQUIRES_REVIEW
+    assert result.reason == "conservative_mode_requires_owner_review"
+
+
+def test_reaction_requires_profile_permission(tmp_path) -> None:
+    engine, _ = setup_engine(
+        tmp_path, {"action": "react", "text": None, "reaction": "👍"}
+    )
+    engine.profiles.save(
+        ContactCommunicationProfile.for_relationship("contact-1", Relationship.MANAGER)
+    )
+    result = engine.draft_for_inbound(
+        make_message("inbound", "contact-1", "Thanks", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert result.action is DraftAction.HUMAN_REVIEW
+    assert result.status is DraftStatus.REQUIRES_REVIEW
+
+
+def test_model_can_request_review_or_choose_no_response(tmp_path) -> None:
+    engine, _ = setup_engine(tmp_path, {"action": "human_review", "reason": "sensitive topic"})
+    review = engine.draft_for_inbound(
+        make_message("one", "contact-1", "I need to discuss something serious.", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert review.status is DraftStatus.REQUIRES_REVIEW
+
+    silent_engine, _ = setup_engine(
+        tmp_path / "silent", {"action": "no_response", "reason": "acknowledgement"}
+    )
+    silent = silent_engine.draft_for_inbound(
+        make_message("two", "contact-1", "Okay", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert silent.action is DraftAction.NO_RESPONSE
+    assert silent.status is DraftStatus.SKIPPED
+
+
+def test_invalid_model_output_fails_closed(tmp_path) -> None:
+    engine, _ = setup_engine(
+        tmp_path, {"action": "reply", "text": "", "reaction": None}
+    )
+    with pytest.raises(ConversationEngineError):
+        engine.draft_for_inbound(
+            make_message("inbound", "contact-1", "Hi", 1),
+            sender_kind=SenderKind.PERSONAL,
+        )
+
+
+def test_prompt_includes_language_and_grounding_rules(tmp_path) -> None:
+    engine, generator = setup_engine(
+        tmp_path, {"action": "no_response"}, relationship=Relationship.ELDER
+    )
+    engine.draft_for_inbound(
+        make_message("inbound", "contact-1", "নমস্কাৰ", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert '"language_preference": "auto"' in generator.prompts[0]
+    assert "Assamese and Bengali are distinct languages." in generator.prompts[0]
+    assert "Do not initiate a topic or send a follow-up." in generator.prompts[0]
+
+
+def test_duplicate_inbound_is_not_generated_twice(tmp_path) -> None:
+    engine, generator = setup_engine(tmp_path, {"action": "no_response"})
+    message = make_message("same", "contact-1", "Hello", 1)
+    first = engine.draft_for_inbound(message, sender_kind=SenderKind.PERSONAL)
+    second = engine.draft_for_inbound(message, sender_kind=SenderKind.PERSONAL)
+    assert first.status is DraftStatus.SKIPPED
+    assert second.reason == "duplicate_inbound_message"
+    assert len(generator.prompts) == 1
+
+
+def test_profile_language_preference_is_passed_to_model(tmp_path) -> None:
+    engine, generator = setup_engine(tmp_path, {"action": "no_response"})
+    profile = ContactCommunicationProfile.for_relationship("contact-1", Relationship.ELDER)
+    from convomitra.core.communication import LanguagePreference
+    engine.profiles.save(
+        ContactCommunicationProfile(
+            contact_id=profile.contact_id, relationship=profile.relationship,
+            tone=profile.tone, language=LanguagePreference.ASSAMESE,
+            allow_humour=profile.allow_humour, allow_teasing=profile.allow_teasing,
+            allow_reactions=profile.allow_reactions, autonomy=profile.autonomy,
+        )
+    )
+    engine.draft_for_inbound(
+        make_message("assamese", "contact-1", "আপুনি কেনে আছে?", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert '"language_preference": "assamese"' in generator.prompts[0]

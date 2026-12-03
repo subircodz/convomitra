@@ -94,14 +94,16 @@ Relationship defaults are deliberately distinct. Elders default to respectful la
 
 Before response generation, the engine must load the contact profile and relevant chronological conversation history. The context model is bounded and must end with the latest inbound message from that contact. A context for another contact, an out-of-order history, or a history ending with an owner message is invalid.
 
-The conversation engine may use a local model, initially evaluating Ollama. It receives only the context needed for the approved conversation.
+The conversation engine loads a bounded chronological history from the SQLite conversation-history store and a per-contact profile before model invocation. It checks explicit contact approval and requires a personal sender classification before saving or processing an inbound message. The `ConversationEngine` accepts a `TextGenerator` protocol, allowing deterministic fakes in CI and an optional standard-library Ollama adapter in deployment. The Ollama adapter defaults to `phi3:mini` and uses the local `/api/generate` endpoint. No live model call is made in CI.
 
 It must:
 - Apply the contact's profile before generating any response.
 - Avoid fabricating the owner's personal facts.
 - Avoid initiating conversations.
 - Avoid unsolicited follow-ups.
-- Return a proposed reply, reaction, no-response, or human-review decision, not send directly.
+- Return a structured proposed reply, reaction, no-response, or human-review decision, not send directly.
+- Fail closed on invalid model output or unavailable context.
+- Require owner review for conservative autonomy profiles.
 - Allow the outbound policy guard to reject unsafe or disallowed output.
 - Never apply playful style across contacts merely because it appears in another contact's communication examples.
 
@@ -158,7 +160,7 @@ The guard must fail closed when required facts are missing.
 3. The policy core evaluates allowlists, schedule, content rules, sender classification, and duplicate state.
 4. Rejected events are recorded with a reason and do not reach the language model.
 5. Eligible private messages may be passed to the conversation engine.
-6. The engine returns a draft response.
+6. The engine loads the contact's profile and bounded conversation history, then returns a structured draft decision.
 7. The outbound guard checks the proposed action.
 8. The delivery store creates or retrieves one delivery record for the inbound event.
 9. The delivery store atomically reserves a send attempt.
