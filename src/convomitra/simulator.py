@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
 from convomitra.core.communication import (
@@ -59,7 +59,6 @@ def build_simulation_engine(
 ) -> ConversationEngine:
     """Build an engine for one explicitly approved local test contact."""
     approved = ApprovedContactStore(database_path)
-    approved.approve(contact_id)
     profiles = ContactProfileStore(database_path)
     profiles.save(ContactCommunicationProfile.for_relationship(contact_id, relationship))
     history = ConversationHistoryStore(database_path)
@@ -234,6 +233,8 @@ def main() -> None:
     if args.add_candidate or args.remove_candidate:
         print("Candidate list updated.")
         return
+    if not candidate_store.is_approved(args.contact_id):
+        parser.error("This contact is not a candidate. Add it first with --add-candidate CONTACT_ID.")
 
     print("Choose a test contact profile:")
     for key, (label, _) in RELATIONSHIPS.items():
