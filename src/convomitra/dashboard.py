@@ -95,7 +95,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if self.path == "/api/contacts":
                 return self._json(200, connector_request("/contacts"))
             if self.path == "/api/profiles":
-                return self._json(200, StyleProfileReviewStore(APP_DB).list_reviews())
+                profiles = StyleProfileReviewStore(APP_DB).list_reviews()
+                contacts = connector_request("/contacts")
+                labels = {
+                    str(contact["jid"]): (
+                        contact.get("name") or contact.get("notify")
+                        or contact.get("verified_name") or contact["jid"]
+                    )
+                    for contact in contacts
+                }
+                for profile in profiles:
+                    profile["contact_name"] = labels.get(
+                        profile["contact_id"], profile["contact_id"]
+                    )
+                return self._json(200, profiles)
+            if self.path == "/api/settings":
+                return self._json(200, connector_request("/settings"))
             if self.path == "/api/health":
                 return self._json(200, connector_request("/health"))
             if self.path == "/api/pairing":
@@ -106,6 +121,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         try:
+            if self.path == "/api/settings":
+                data = self._body()
+                settings = connector_request("/settings", method="POST", payload=data)
+                return self._json(200, settings)
             if self.path == "/api/sync-history":
                 result = sync_selected_history(
                     connector_database=CONNECTOR_DB,
