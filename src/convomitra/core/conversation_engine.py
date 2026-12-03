@@ -13,6 +13,7 @@ from convomitra.core.communication import (
 )
 from convomitra.core.contact_policy import SenderKind
 from convomitra.core.contact_profiles import ContactProfileStore
+from convomitra.core.draft_safety import validate_reply_draft
 from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.conversation_history import ConversationHistoryStore
 from convomitra.core.validation import require_non_empty_string
@@ -193,6 +194,16 @@ class ConversationEngine:
         if action is DraftAction.REPLY:
             if not isinstance(text, str) or not text.strip() or reaction is not None:
                 raise ConversationEngineError("Reply action requires text only.")
+            safety = validate_reply_draft(
+                inbound_text=message.text,
+                draft_text=text.strip(),
+                history=context.messages,
+            )
+            if not safety.safe:
+                return ReplyDraft(
+                    contact_id, message.message_id, DraftAction.HUMAN_REVIEW,
+                    DraftStatus.REQUIRES_REVIEW, reason=safety.reason,
+                )
             status = (
                 DraftStatus.REQUIRES_REVIEW
                 if profile.autonomy is AutonomyMode.CONSERVATIVE
