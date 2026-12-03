@@ -209,7 +209,7 @@ async function connect() {
   sock = makeWASocket({
     auth: auth.state,
     version,
-    browser: Browsers.macOS('CONVOMITRA'),
+    browser: Browsers.macOS('Chrome'),
     syncFullHistory: true,
     markOnlineOnConnect: false,
     printQRInTerminal: false
@@ -248,6 +248,9 @@ async function connect() {
       console.error('WhatsApp disconnect details:', {
         status,
         message: disconnectError?.message,
+        reason: disconnectError?.data?.reason ?? disconnectError?.output?.payload?.message,
+        location: disconnectError?.data?.location,
+        isBoom: disconnectError?.isBoom,
         stack: disconnectError?.stack
       });
       if (status === DisconnectReason.loggedOut) {
