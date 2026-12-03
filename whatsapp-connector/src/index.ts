@@ -84,8 +84,8 @@ for (const item of mediaRows) {
   }
 }
 
-const contactUpsert = db.prepare('INSERT INTO contacts (jid,name,notify,verified_name,updated_at) VALUES (@jid,@name,@notify,@verified_name,@updated_at) ON CONFLICT(jid) DO UPDATE SET name=CASE WHEN excluded.name<>"" THEN excluded.name ELSE contacts.name END, notify=CASE WHEN excluded.notify<>"" THEN excluded.notify ELSE contacts.notify END, verified_name=CASE WHEN excluded.verified_name<>"" THEN excluded.verified_name ELSE contacts.verified_name END, updated_at=excluded.updated_at');
-const chatUpsert = db.prepare('INSERT INTO chats (jid,name,is_group,last_message_at,updated_at) VALUES (@jid,@name,@is_group,@last_message_at,@updated_at) ON CONFLICT(jid) DO UPDATE SET name=CASE WHEN excluded.name<>"" THEN excluded.name ELSE chats.name END, is_group=excluded.is_group, last_message_at=COALESCE(excluded.last_message_at,chats.last_message_at), updated_at=excluded.updated_at');
+const contactUpsert = db.prepare(`INSERT INTO contacts (jid,name,notify,verified_name,updated_at) VALUES (@jid,@name,@notify,@verified_name,@updated_at) ON CONFLICT(jid) DO UPDATE SET name=CASE WHEN excluded.name<>'' THEN excluded.name ELSE contacts.name END, notify=CASE WHEN excluded.notify<>'' THEN excluded.notify ELSE contacts.notify END, verified_name=CASE WHEN excluded.verified_name<>'' THEN excluded.verified_name ELSE contacts.verified_name END, updated_at=excluded.updated_at`);
+const chatUpsert = db.prepare(`INSERT INTO chats (jid,name,is_group,last_message_at,updated_at) VALUES (@jid,@name,@is_group,@last_message_at,@updated_at) ON CONFLICT(jid) DO UPDATE SET name=CASE WHEN excluded.name<>'' THEN excluded.name ELSE chats.name END, is_group=excluded.is_group, last_message_at=COALESCE(excluded.last_message_at,chats.last_message_at), updated_at=excluded.updated_at`);
 const messageInsert = db.prepare('INSERT OR IGNORE INTO messages (message_key,chat_jid,sender_jid,from_me,timestamp,message_type,text,source) VALUES (@message_key,@chat_jid,@sender_jid,@from_me,@timestamp,@message_type,@text,@source)');
 
 function saveContact(c: Partial<Contact>) {
@@ -198,7 +198,13 @@ async function connect() {
     }
     if (update.connection === 'close') {
       connected = false;
-      const status = (update.lastDisconnect?.error as any)?.output?.statusCode;
+      const disconnectError = update.lastDisconnect?.error as any;
+      const status = disconnectError?.output?.statusCode;
+      console.error('WhatsApp disconnect details:', {
+        status,
+        message: disconnectError?.message,
+        stack: disconnectError?.stack
+      });
       if (status === DisconnectReason.loggedOut) {
         console.error('Session logged out. Remove .data/auth and pair again.');
         return;
