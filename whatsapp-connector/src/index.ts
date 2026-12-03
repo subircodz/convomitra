@@ -257,8 +257,12 @@ function evaluateGroupMessage(message: WAMessage) {
   if (!bodyText.trim()) return;
   const keywords = (JSON.parse(row.keywords_json) as string[]).map(value => value.trim()).filter(Boolean);
   if (!keywords.length) return;
-  const normalized = bodyText.toLocaleLowerCase();
-  const matched = keywords.filter(keyword => normalized.includes(keyword.toLocaleLowerCase()));
+  const matched = keywords.filter(keyword => {
+    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\  const normalized = bodyText.toLocaleLowerCase();
+  const matched = keywords.filter(keyword => normalized.includes(keyword.toLocaleLowerCase()));').replace(/\\s+/g, '\\s+');
+    const pattern = new RegExp('(^|[^\\p{L}\\p{N}_])' + escaped + '(?=$|[^\\p{L}\\p{N}_])', 'iu');
+    return pattern.test(bodyText);
+  });
   const isMatch = row.match_mode === 'any' ? matched.length > 0 : matched.length === keywords.length;
   if (!isMatch) return;
   const messageKey = jid + ':' + id + ':0';
