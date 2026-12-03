@@ -111,3 +111,15 @@ def test_pdf_text_is_extracted_locally_before_cloud_vision(monkeypatch):
     result = processor.describe_document(b"%PDF-fake", "application/pdf")
     assert result.media_kind == "document"
     assert result.description == "Invoice total: 2500 INR"
+
+
+def test_provider_configuration_can_be_supplied_through_environment(monkeypatch):
+    monkeypatch.setenv("CONVOMITRA_VISION_MODEL", "nvidia/test-vl")
+    monkeypatch.setenv("CONVOMITRA_VISION_BASE_URL", "https://vision.example/v1")
+    monkeypatch.setenv("CONVOMITRA_TRANSCRIPTION_BASE_URL", "https://speech.example/v1")
+    monkeypatch.setenv("CONVOMITRA_TRANSCRIPTION_MODEL", "test-transcriber")
+    processor = OptInCloudMediaProcessor(cloud_enabled=True, api_key="vision-key")
+    assert processor.vision_model == "nvidia/test-vl"
+    assert processor.vision_endpoint == "https://vision.example/v1/chat/completions"
+    assert processor.transcription_endpoint == "https://speech.example/v1/audio/transcriptions"
+    assert processor.transcription_model == "test-transcriber"
