@@ -173,10 +173,27 @@ function authorized(req: IncomingMessage) {
 let sock: ReturnType<typeof makeWASocket> | undefined;
 let connected = false;
 let reconnecting = false;
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 let ownerJid = '';
 let pairingStatus: 'starting' | 'waiting_for_scan' | 'pairing' | 'connected' | 'disconnected' = 'starting';
 let pairingQr: string | null = null;
 let pairingUpdatedAt: string | null = null;
+
+function scheduleReconnect() {
+  if (reconnecting) return;
+  reconnecting = true;
+  console.error('Connection closed; reconnecting in 3 seconds.');
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = undefined;
+    // The guard protects only a pending timer, not the whole connection attempt.
+    // Clear it before connecting so another failed attempt can schedule its own retry.
+    reconnecting = false;
+    void connect().catch(error => {
+      console.error('WhatsApp reconnect attempt failed:', error);
+      scheduleReconnect();
+    });
+  }, 3000);
+}
 
 async function connect() {
   const auth = await useMultiFileAuthState(authDir);
@@ -257,11 +274,7 @@ async function connect() {
         console.error('Session logged out. Remove .data/auth and pair again.');
         return;
       }
-      if (!reconnecting) {
-        reconnecting = true;
-        console.error('Connection closed; reconnecting in 3 seconds.');
-        setTimeout(() => void connect(), 3000);
-      }
+      scheduleReconnect();
     }
   });
   sock.ev.on('messaging-history.set', ({ chats, contacts, messages }) => {
@@ -380,10 +393,14 @@ server.listen(port, host, () => {
   console.log('Unofficial linked-device integration. Use at your own risk.');
   console.log('Overnight window: ' + activeStart + '-' + activeEnd + ' ' + timezone + '; maximum distinct contacts: ' + maxNightlyContacts + '.');
   console.log('Incoming live media is downloaded locally for downstream image/audio/video understanding.');
-  void connect().catch(error => { console.error('Connector startup failed:', error); process.exitCode = 1; });
+  void connect().catch(error => {
+    console.error('Connector startup failed:', error);
+    scheduleReconnect();
+  });
 });
 async function shutdown() {
   server.close();
+  if (reconnectTimer) clearTimeout(reconnectTimer);
   sock?.end(undefined);
   db.close();
   process.exit(0);
