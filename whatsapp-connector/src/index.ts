@@ -1,20 +1,56 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes } from 'node:crypto';
-import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, writeFile, stat } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
-import makeWASocket, { Browsers, DisconnectReason, useMultiFileAuthState, type Contact, type WAMessage } from '@periskope/baileys';
+import makeWASocket, { Browsers, DisconnectReason, downloadMediaMessage, useMultiFileAuthState, type Contact, type WAMessage } from '@periskope/baileys';
 import qrcode from 'qrcode-terminal';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.resolve(here, '../.data');
 const authDir = path.join(dataDir, 'auth');
+const mediaDir = path.join(dataDir, 'media');
 const tokenPath = path.join(dataDir, 'api-token');
 const port = Number(process.env.CONVOMITRA_CONNECTOR_PORT ?? 8765);
 const host = '127.0.0.1';
+const timezone = process.env.CONVOMITRA_TIMEZONE ?? 'Asia/Kolkata';
+const activeStart = process.env.CONVOMITRA_ACTIVE_START ?? '02:30';
+const activeEnd = process.env.CONVOMITRA_ACTIVE_END ?? '07:30';
+const maxNightlyContacts = Math.min(5, Math.max(1, Number(process.env.CONVOMITRA_MAX_NIGHTLY_CONTACTS ?? 5)));
+const mediaRetentionDays = Math.max(1, Number(process.env.CONVOMITRA_MEDIA_RETENTION_DAYS ?? 7));
+
+function localDateKey(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + '-' + values.month + '-' + values.day;
+}
+function localMinuteOfDay(date = new Date()): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return Number(values.hour) * 60 + Number(values.minute);
+}
+function parseClock(value: string): number {
+  if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(value)) throw new Error('Schedule times must use HH:MM.');
+  const [hour, minute] = value.split(':').map(Number);
+  return hour * 60 + minute;
+}
+function isInsideActiveWindow(date = new Date()): boolean {
+  const now = localMinuteOfDay(date);
+  const start = parseClock(activeStart);
+  const end = parseClock(activeEnd);
+  return start < end ? now >= start && now < end : now >= start || now < end;
+}
+
 
 await mkdir(authDir, { recursive: true, mode: 0o700 });
+await mkdir(mediaDir, { recursive: true, mode: 0o700 });
 let token: string;
 try {
   token = (await readFile(tokenPath, 'utf8')).trim();
@@ -32,7 +68,9 @@ db.exec([
   'CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT "", is_group INTEGER NOT NULL, last_message_at INTEGER, updated_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS messages (message_key TEXT PRIMARY KEY, chat_jid TEXT NOT NULL, sender_jid TEXT NOT NULL, from_me INTEGER NOT NULL, timestamp INTEGER NOT NULL, message_type TEXT NOT NULL, text TEXT NOT NULL, source TEXT NOT NULL)',
   'CREATE INDEX IF NOT EXISTS idx_messages_chat_time ON messages(chat_jid, timestamp DESC)',
-  'CREATE TABLE IF NOT EXISTS candidates (jid TEXT PRIMARY KEY, enabled INTEGER NOT NULL, selected_at TEXT NOT NULL)'
+  'CREATE TABLE IF NOT EXISTS candidates (jid TEXT PRIMARY KEY, enabled INTEGER NOT NULL, selected_at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS media (message_key TEXT PRIMARY KEY, media_path TEXT NOT NULL, mime_type TEXT NOT NULL, file_name TEXT NOT NULL, size_bytes INTEGER NOT NULL, downloaded_at TEXT NOT NULL, FOREIGN KEY (message_key) REFERENCES messages(message_key) ON DELETE CASCADE)',
+  'CREATE TABLE IF NOT EXISTS nightly_contact_usage (local_date TEXT NOT NULL, contact_jid TEXT NOT NULL, reserved_at TEXT NOT NULL, PRIMARY KEY (local_date, contact_jid))'
 ].join(';'));
 
 const contactUpsert = db.prepare('INSERT INTO contacts (jid,name,notify,verified_name,updated_at) VALUES (@jid,@name,@notify,@verified_name,@updated_at) ON CONFLICT(jid) DO UPDATE SET name=CASE WHEN excluded.name<>"" THEN excluded.name ELSE contacts.name END, notify=CASE WHEN excluded.notify<>"" THEN excluded.notify ELSE contacts.notify END, verified_name=CASE WHEN excluded.verified_name<>"" THEN excluded.verified_name ELSE contacts.verified_name END, updated_at=excluded.updated_at');
@@ -71,6 +109,34 @@ function saveMessage(m: WAMessage, source: string) {
 function saveContacts(items: Partial<Contact>[]) {
   const tx = db.transaction((rows: Partial<Contact>[]) => rows.forEach(saveContact));
   tx(items);
+}
+async function downloadIncomingMedia(message: WAMessage) {
+  if (!sock || message.key.fromMe || !message.key.remoteJid || message.key.remoteJid.endsWith('@g.us')) return;
+  const jid = message.key.remoteJid;
+  const id = message.key.id;
+  if (!id) return;
+  const messageKey = jid + ':' + id + ':0';
+  const node = message.message as Record<string, any> | undefined;
+  if (!node) return;
+  const mediaKeys = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'];
+  const mediaType = mediaKeys.find(key => node[key]);
+  if (!mediaType) return;
+  const metadata = node[mediaType] as { mimetype?: string; fileName?: string } | undefined;
+  const existing = db.prepare('SELECT message_key FROM media WHERE message_key=?').get(messageKey);
+  if (existing) return;
+  try {
+    const downloaded = await downloadMediaMessage(message, 'buffer', {});
+    if (!Buffer.isBuffer(downloaded) || downloaded.length === 0) throw new Error('Media download returned no bytes.');
+    const safeId = createHash('sha256').update(messageKey).digest('hex');
+    const filePath = path.join(mediaDir, safeId);
+    await writeFile(filePath, downloaded, { mode: 0o600 });
+    const fileName = (metadata?.fileName ?? (safeId + '.bin')).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
+    db.prepare('INSERT OR REPLACE INTO media (message_key,media_path,mime_type,file_name,size_bytes,downloaded_at) VALUES (?,?,?,?,?,?)')
+      .run(messageKey, filePath, metadata?.mimetype ?? 'application/octet-stream', fileName, downloaded.length, new Date().toISOString());
+    console.log('Downloaded incoming ' + mediaType + ' for ' + jid + ' (' + downloaded.length + ' bytes).');
+  } catch (error) {
+    console.error('Could not download incoming media for ' + messageKey + ':', error);
+  }
 }
 function saveMessages(items: WAMessage[], source: string) {
   const tx = db.transaction((rows: WAMessage[]) => rows.forEach(m => saveMessage(m, source)));
@@ -158,7 +224,12 @@ async function connect() {
     }));
     tx();
   });
-  sock.ev.on('messages.upsert', event => saveMessages(event.messages, event.type === 'notify' ? 'live' : 'history'));
+  sock.ev.on('messages.upsert', event => {
+    saveMessages(event.messages, event.type === 'notify' ? 'live' : 'history');
+    if (event.type === 'notify') {
+      for (const message of event.messages) void downloadIncomingMedia(message);
+    }
+  });
 }
 
 const server = createServer(async (req, res) => {
@@ -166,10 +237,28 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://' + host + ':' + port);
   const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   try {
-    if (req.method === 'GET' && url.pathname === '/health') return sendJson(res, 200, { connected, ownerJid: ownerJid || null });
+    if (req.method === 'GET' && url.pathname === '/health') {
+      const used = (db.prepare('SELECT COUNT(*) AS count FROM nightly_contact_usage WHERE local_date=?').get(localDateKey()) as { count: number }).count;
+      return sendJson(res, 200, {
+        connected, ownerJid: ownerJid || null,
+        overnight: { timezone, start: activeStart, end: activeEnd, maxDistinctContacts: maxNightlyContacts, usedDistinctContacts: used }
+      });
+    }
     if (req.method === 'GET' && url.pathname === '/contacts') {
       const rows = db.prepare('SELECT c.jid,c.name,c.notify,c.verified_name,CASE WHEN a.enabled=1 THEN 1 ELSE 0 END AS auto_reply_candidate FROM contacts c LEFT JOIN candidates a ON a.jid=c.jid ORDER BY COALESCE(NULLIF(c.name,""),NULLIF(c.notify,""),c.jid)').all();
       return sendJson(res, 200, rows);
+    }
+    if (req.method === 'GET' && url.pathname === '/media') {
+      const rows = db.prepare('SELECT message_key,mime_type,file_name,size_bytes,downloaded_at FROM media ORDER BY downloaded_at DESC').all();
+      return sendJson(res, 200, rows);
+    }
+    if (req.method === 'GET' && parts.length === 2 && parts[0] === 'media') {
+      const row = db.prepare('SELECT media_path,mime_type,file_name FROM media WHERE message_key=?').get(parts[1]) as { media_path: string; mime_type: string; file_name: string } | undefined;
+      if (!row) return sendJson(res, 404, { error: 'Media not found or not downloaded.' });
+      try { await stat(row.media_path); } catch { return sendJson(res, 404, { error: 'Media file is missing.' }); }
+      res.writeHead(200, { 'content-type': row.mime_type, 'content-disposition': 'inline; filename="' + row.file_name.replace(/["\\\\]/g, '_') + '"', 'cache-control': 'no-store' });
+      createReadStream(row.media_path).pipe(res);
+      return;
     }
     if (req.method === 'GET' && url.pathname === '/chats') {
       const rows = db.prepare('SELECT c.jid,c.name,c.is_group,c.last_message_at,COUNT(m.message_key) AS stored_message_count FROM chats c LEFT JOIN messages m ON m.chat_jid=c.jid GROUP BY c.jid ORDER BY c.last_message_at DESC').all();
@@ -192,6 +281,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === 'POST' && url.pathname === '/messages') {
       if (!connected || !sock) return sendJson(res, 503, { error: 'WhatsApp is not connected.' });
+      if (!isInsideActiveWindow()) return sendJson(res, 403, { error: 'Outside the configured overnight automation window.' });
       const data = await body(req);
       const jid = typeof data.chatJid === 'string' ? data.chatJid : '';
       const text = typeof data.text === 'string' ? data.text.trim() : '';
@@ -199,6 +289,16 @@ const server = createServer(async (req, res) => {
       if (jid.endsWith('@g.us')) return sendJson(res, 403, { error: 'Group sending is disabled in this connector slice.' });
       const candidate = db.prepare('SELECT enabled FROM candidates WHERE jid=?').get(jid) as { enabled: number } | undefined;
       if (!candidate || candidate.enabled !== 1) return sendJson(res, 403, { error: 'Recipient is not an enabled auto-reply candidate.' });
+      const day = localDateKey();
+      const usage = db.transaction(() => {
+        const alreadyReserved = db.prepare('SELECT 1 FROM nightly_contact_usage WHERE local_date=? AND contact_jid=?').get(day, jid);
+        if (alreadyReserved) return { allowed: true, alreadyCounted: true };
+        const count = (db.prepare('SELECT COUNT(*) AS count FROM nightly_contact_usage WHERE local_date=?').get(day) as { count: number }).count;
+        if (count >= maxNightlyContacts) return { allowed: false, alreadyCounted: false };
+        db.prepare('INSERT INTO nightly_contact_usage (local_date,contact_jid,reserved_at) VALUES (?,?,?)').run(day, jid, new Date().toISOString());
+        return { allowed: true, alreadyCounted: false };
+      })();
+      if (!usage.allowed) return sendJson(res, 429, { error: 'Nightly distinct-contact limit reached.', maxDistinctContacts: maxNightlyContacts });
       const result = await sock.sendMessage(jid, { text });
       return sendJson(res, 200, { accepted: true, messageId: result?.key?.id ?? null });
     }
@@ -212,6 +312,8 @@ server.listen(port, host, () => {
   console.log('CONVOMITRA connector API listening on http://' + host + ':' + port);
   console.log('API token file: ' + tokenPath);
   console.log('Unofficial linked-device integration. Use at your own risk.');
+  console.log('Overnight window: ' + activeStart + '-' + activeEnd + ' ' + timezone + '; maximum distinct contacts: ' + maxNightlyContacts + '.');
+  console.log('Incoming live media is downloaded locally for downstream image/audio/video understanding.');
   void connect().catch(error => { console.error('Connector startup failed:', error); process.exitCode = 1; });
 });
 async function shutdown() {
