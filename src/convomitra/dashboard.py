@@ -149,6 +149,7 @@ def draft_live_inbound(data: dict) -> dict:
         connector_database=CONNECTOR_DB,
         application_database=APP_DB,
         exclude_message_key=message_id,
+        before_timestamp=timestamp,
     )
     sync_reviewed_contact_profiles()
     review = next(
