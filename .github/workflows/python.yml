@@ -26,4 +26,4 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: pip install -e ".[dev]"
       - run: ruff check src/convomitra/llm/media.py tests/test_media.py
-      - run: pytest -q tests/test_media.py
+      - run: pytest -q tests/test_media.py tests/test_media_ingestion.py tests/test_conversation_media.py
