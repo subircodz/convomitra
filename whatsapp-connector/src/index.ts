@@ -258,8 +258,7 @@ function evaluateGroupMessage(message: WAMessage) {
   const keywords = (JSON.parse(row.keywords_json) as string[]).map(value => value.trim()).filter(Boolean);
   if (!keywords.length) return;
   const matched = keywords.filter(keyword => {
-    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\  const normalized = bodyText.toLocaleLowerCase();
-  const matched = keywords.filter(keyword => normalized.includes(keyword.toLocaleLowerCase()));').replace(/\\s+/g, '\\s+');
+    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
     const pattern = new RegExp('(^|[^\\p{L}\\p{N}_])' + escaped + '(?=$|[^\\p{L}\\p{N}_])', 'iu');
     return pattern.test(bodyText);
   });
