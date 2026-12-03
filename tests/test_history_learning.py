@@ -4,6 +4,7 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
+from convomitra.core.communication import ConversationMessage
 from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.conversation_history import ConversationHistoryStore
 from convomitra.core.history_learning import (
@@ -11,7 +12,6 @@ from convomitra.core.history_learning import (
     infer_style_profile,
     sync_selected_history,
 )
-from convomitra.core.communication import ConversationMessage
 
 
 def make_connector_db(path: Path) -> None:
