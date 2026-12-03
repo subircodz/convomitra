@@ -184,7 +184,7 @@ You can test the real conversation engine without another person messaging you a
 
 4. Choose a synthetic contact profile and type messages at the prompt. Type `/exit` to stop.
 
-The simulator uses a temporary SQLite database and a synthetic, explicitly approved contact. It preserves generated owner replies as context for the next turn, so you can test multi-turn behavior. It prints proposed replies, reactions, no-response decisions, and review requirements. **It never connects to WhatsApp and has no message-send capability.** The temporary conversation is discarded when the simulator exits.
+The simulator uses a temporary SQLite database and a synthetic, explicitly approved contact. It does not automatically add generated drafts to history: after a reply, you must confirm that you actually sent it before the simulator records it as an owner message. It asks whether you actually sent each proposed reply and adds it to simulated owner history only after you explicitly confirm. Unconfirmed drafts are never treated as facts or sent messages. It prints proposed replies, reactions, no-response decisions, and review requirements. **It never connects to WhatsApp and has no message-send capability.** The temporary conversation is discarded when the simulator exits.
 
 You can select another Ollama model with `--model MODEL_NAME`, change the local endpoint with `--base-url URL`, or adjust the request timeout with `--timeout SECONDS`.
 
