@@ -76,6 +76,7 @@ def test_audio_transcription_posts_multipart_file():
     assert request.full_url == "https://speech.example/v1/audio/transcriptions"
     assert b'name="file"' in request.data
     assert b"voice-bytes" in request.data
+    assert request.get_header("Authorization") is None
     assert result.transcript == "কেনে আছা?"
 
 
@@ -83,3 +84,30 @@ def test_cloud_enabled_requires_key(monkeypatch):
     monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
     with pytest.raises(ValueError, match="NVIDIA_API_KEY"):
         OptInCloudMediaProcessor(cloud_enabled=True)
+
+
+
+def test_transcription_endpoint_uses_its_own_optional_credential():
+    response = {"text": "Hello"}
+    with patch("convomitra.llm.media.urlopen", return_value=FakeResponse(response)) as mocked:
+        processor = make_processor(
+            transcription_base_url="https://speech.example/v1",
+            transcription_api_key="speech-secret",
+        )
+        processor.transcribe_audio(b"voice-bytes", "audio/ogg")
+    request = mocked.call_args.args[0]
+    assert request.get_header("Authorization") == "Bearer speech-secret"
+
+
+def test_pdf_text_is_extracted_locally_before_cloud_vision(monkeypatch):
+    from subprocess import CompletedProcess
+
+    def fake_run(args, **kwargs):
+        assert args[0] == "pdftotext"
+        return CompletedProcess(args, 0, stdout=b"Invoice total: 2500 INR", stderr=b"")
+
+    monkeypatch.setattr("convomitra.llm.media.subprocess.run", fake_run)
+    processor = make_processor()
+    result = processor.describe_document(b"%PDF-fake", "application/pdf")
+    assert result.media_kind == "document"
+    assert result.description == "Invoice total: 2500 INR"
