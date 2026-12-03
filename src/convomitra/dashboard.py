@@ -129,6 +129,16 @@ def draft_live_inbound(data: dict) -> dict:
     message_id = str(data.get("messageId", "")).strip()
     text = str(data.get("text", "")).strip()
     timestamp = data.get("timestamp")
+    raw_reply_to = data.get("replyTo")
+    reply_reference = None
+    if isinstance(raw_reply_to, dict):
+        quoted_text = str(raw_reply_to.get("text", "")).strip()
+        if quoted_text:
+            reply_reference = {
+                "message_id": str(raw_reply_to.get("messageId", ""))[:200],
+                "sender": str(raw_reply_to.get("sender", "unknown"))[:32] or "unknown",
+                "text": quoted_text[:4000],
+            }
     if not contact_id or not message_id or not text:
         raise ValueError("contactId, messageId and non-empty text are required.")
     if contact_id.endswith(("@g.us", "@broadcast")):
@@ -175,7 +185,10 @@ def draft_live_inbound(data: dict) -> dict:
         sent_at=datetime.fromtimestamp(timestamp, tz=UTC),
         is_from_owner=False,
     )
-    draft = engine.draft_for_inbound(message, sender_kind=SenderKind.PERSONAL)
+    draft = engine.draft_for_inbound(
+        message, sender_kind=SenderKind.PERSONAL,
+        reply_reference=reply_reference,
+    )
     return {
         "status": draft.status.value,
         "action": draft.action.value,
