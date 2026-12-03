@@ -175,6 +175,7 @@ def draft_live_inbound(data: dict) -> dict:
         "reaction": draft.reaction,
         "reason": draft.reason,
         "sent": False,
+        "autoReplyEnabled": bool(candidate.get("auto_reply_enabled")),
     }
 
 
@@ -249,10 +250,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     )
                     for contact in contacts
                 }
+                candidate_map = {str(contact["jid"]): contact for contact in contacts}
                 for profile in profiles:
                     profile["contact_name"] = labels.get(
                         profile["contact_id"], profile["contact_id"]
                     )
+                    contact = candidate_map.get(profile["contact_id"], {})
+                    profile["auto_reply_candidate"] = bool(contact.get("auto_reply_candidate"))
+                    profile["auto_reply_enabled"] = bool(contact.get("auto_reply_enabled"))
                 return self._json(200, profiles)
             if self.path == "/api/settings":
                 return self._json(200, connector_request("/settings"))
@@ -316,6 +321,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     raise ValueError("Contact ID is required.")
                 connector_request("/contacts/" + jid + "/candidate", method="POST", payload={})
                 return self._json(200, {"candidate": True, "jid": jid})
+            if self.path.startswith("/api/profiles/") and self.path.endswith("/auto-reply"):
+                contact_id = unquote(self.path[len("/api/profiles/"):-len("/auto-reply")].strip("/"))
+                if not StyleProfileReviewStore(APP_DB).is_reviewed(contact_id):
+                    return self._json(403, {"error": "Review and approve this contact profile before enabling automatic replies."})
+                result = connector_request("/contacts/" + contact_id + "/auto-reply", method="POST")
+                return self._json(200, result)
             if self.path.startswith("/api/profiles/") and self.path.endswith("/review"):
                 contact_id = unquote(self.path[len("/api/profiles/"):-len("/review")].strip("/"))
                 data = self._body()
@@ -326,6 +337,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     overrides=data.get("overrides") if isinstance(data.get("overrides"), dict) else {},
                 )
                 sync_reviewed_contact_profiles()
+                if status != "approved":
+                    connector_request("/contacts/" + contact_id + "/auto-reply", method="DELETE")
                 approved = ApprovedContactStore(APP_DB)
                 if status == "approved":
                     approved.approve(contact_id)
