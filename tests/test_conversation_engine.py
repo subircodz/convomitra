@@ -227,3 +227,77 @@ def test_profile_language_preference_is_passed_to_model(tmp_path) -> None:
         sender_kind=SenderKind.PERSONAL,
     )
     assert '"language_preference": "assamese"' in generator.prompts[0]
+
+
+def test_unknown_owner_location_question_forces_review_even_if_model_answers(tmp_path) -> None:
+    engine, _ = setup_engine(
+        tmp_path, {"action": "reply", "text": "Office a achi, tui kothay?", "reaction": None},
+        relationship=Relationship.CLOSE_FRIEND,
+    )
+    result = engine.draft_for_inbound(
+        make_message("location", "contact-1", "ki koro? office a niki?", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert result.action is DraftAction.HUMAN_REVIEW
+    assert result.status is DraftStatus.REQUIRES_REVIEW
+    assert result.reason == "owner_state_unknown_requires_review"
+    assert result.text is None
+
+
+def test_meeting_request_forces_review_even_if_model_accepts(tmp_path) -> None:
+    engine, _ = setup_engine(
+        tmp_path, {"action": "reply", "text": "Kalke dekha korbo!", "reaction": None},
+        relationship=Relationship.CLOSE_FRIEND,
+    )
+    result = engine.draft_for_inbound(
+        make_message("meeting", "contact-1", "kalke dekha korbi?", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert result.action is DraftAction.HUMAN_REVIEW
+    assert result.status is DraftStatus.REQUIRES_REVIEW
+    assert result.reason == "meeting_decision_requires_owner_review"
+
+
+def test_draft_repeating_contact_message_forces_review(tmp_path) -> None:
+    engine, _ = setup_engine(
+        tmp_path, {"action": "reply", "text": "ki koro? office a niki?", "reaction": None},
+        relationship=Relationship.CLOSE_FRIEND,
+    )
+    engine.history.add_message(
+        provider="test", contact_id="contact-1",
+        message=make_message("earlier", "contact-1", "ki koro? office a niki?", 0),
+    )
+    result = engine.draft_for_inbound(
+        make_message("latest", "contact-1", "onek din por! kemon aachis?", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert result.action is DraftAction.HUMAN_REVIEW
+    assert result.status is DraftStatus.REQUIRES_REVIEW
+    assert result.reason == "draft_repeats_contact_message"
+
+
+def test_unsupported_first_person_state_claim_forces_review(tmp_path) -> None:
+    engine, _ = setup_engine(
+        tmp_path, {"action": "reply", "text": "I'm good, thanks!", "reaction": None},
+        relationship=Relationship.CLOSE_FRIEND,
+    )
+    result = engine.draft_for_inbound(
+        make_message("how-are-you", "contact-1", "How are you?", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert result.action is DraftAction.HUMAN_REVIEW
+    assert result.status is DraftStatus.REQUIRES_REVIEW
+    assert result.reason == "unsupported_owner_claim_requires_review"
+
+
+def test_grounded_non_commitment_reply_can_pass_deterministic_checks(tmp_path) -> None:
+    engine, _ = setup_engine(
+        tmp_path, {"action": "reply", "text": "Haha, long time indeed! 😄", "reaction": None},
+        relationship=Relationship.CLOSE_FRIEND,
+    )
+    result = engine.draft_for_inbound(
+        make_message("long-time", "contact-1", "Long time! How are you?", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert result.action is DraftAction.REPLY
+    assert result.status is DraftStatus.READY
