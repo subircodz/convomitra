@@ -16,7 +16,10 @@ from convomitra.core.contact_profiles import ContactProfileStore
 from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.conversation_history import ConversationHistoryStore
 from convomitra.core.draft_safety import validate_reply_draft
-from convomitra.core.style_context import build_contact_style_evidence
+from convomitra.core.style_context import (
+    build_contact_language_style_evidence,
+    build_contact_style_evidence,
+)
 from convomitra.core.validation import require_non_empty_string
 from convomitra.llm.media import MediaProcessingError
 from convomitra.llm.media_ingestion import ConnectorMediaError, WhatsAppMediaIngestion
@@ -165,6 +168,14 @@ def build_prompt(
             "appropriate.",
             "When language preference is auto, follow the latest inbound message's "
             "language and script where possible.",
+            "For Bengali and Romanised Bengali, match the contact's own register, "
+                "pronouns, vocabulary, regional wording, and verb conjugations. If the contact "
+                "uses tui/tor/koris forms, reply naturally in that informal register; if they "
+                "use tumi/tomar/koro forms, use that register. Do not switch registers merely "
+                "because the saved relationship is friend or close_friend. Match colloquial or "
+                "regional forms such as aaisilam/aaisila when the conversation supports them; "
+                "do not normalise them into standard textbook Bengali. Prefer recent contact-"
+                "authored examples and the latest message over generic language defaults.",
             "Assamese and Bengali are distinct languages. Do not treat one as the other.",
             "Return only JSON with keys action, text, reaction, reason.",
             "action must be reply, react, no_response, or human_review.",
@@ -184,7 +195,10 @@ def build_prompt(
         "contact_style_evidence": build_contact_style_evidence(
             context.messages if style_messages is None else style_messages
         ),
-    }
+
+        "contact_language_style_evidence": build_contact_language_style_evidence(
+            context.messages
+        ),    }
     return (
         "You are CONVOMITRA, a private communication drafting engine. "
         "Follow the policy below. Do not send messages or claim anything was sent.\n"
