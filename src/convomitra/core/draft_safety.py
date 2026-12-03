@@ -15,25 +15,25 @@ class DraftSafetyResult:
 
 
 def _normalise(value: str) -> str:
-    return " ".join(re.findall(r"\\w+", value.casefold()))
+    return " ".join(re.findall(r"\w+", value.casefold()))
 
 
 # Explicit claims about the owner's state/location are blocked when no owner fact
 # has been supplied. Safe deflections and topic-redirects remain eligible to send.
 _UNSUPPORTED_OWNER_CLAIMS = (
-    r"\\b(?:i am|i'm|im) (?:at |in |going |working |free|busy|available|fine|good|okay)\\b",
-    r"\\b(?:i will|i'll) (?:meet|come|go|call|visit|share|send)\\b",
-    r"\\b(?:office a achi|office e achi|ami office e|ami bari te|ami bhalo achi)\\b",
-    r"\\b(?:ami|aami) (?:jabo|ashbo|dekha korbo|free achi)\\b",
+    r"\b(?:i am|i'm|im) (?:at |in |going |working |free|busy|available|fine|good|okay)\b",
+    r"\b(?:i will|i'll) (?:meet|come|go|call|visit|share|send)\b",
+    r"\b(?:office a achi|office e achi|ami office e|ami bari te|ami bhalo achi)\b",
+    r"\b(?:ami|aami) (?:jabo|ashbo|dekha korbo|free achi)\b",
 )
 _MEETING_COMMITMENTS = (
-    r"\\b(?:yes|yeah|sure|okay|ok|definitely),? (?:i can )?meet\\b",
-    r"\\b(?:let's|lets) meet\\b",
-    r"\\bsee you (?:tomorrow|today|there)\\b",
-    r"\\b(?:i will|i'll) meet\\b",
-    r"\\bkalke dekha korbo\\b",
-    r"\\bdekha korbo\\b",
-    r"\\bami ashbo\\b",
+    r"\b(?:yes|yeah|sure|okay|ok|definitely),? (?:i can )?meet\b",
+    r"\b(?:let's|lets) meet\b",
+    r"\bsee you (?:tomorrow|today|there)\b",
+    r"\b(?:i will|i'll) meet\b",
+    r"\bkalke dekha korbo\b",
+    r"\bdekha korbo\b",
+    r"\bami ashbo\b",
 )
 
 
