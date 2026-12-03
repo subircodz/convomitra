@@ -356,6 +356,12 @@ The intended personal-conversation mode is deliberately small: an owner may sele
 Media and voice notes are a required part of conversation understanding. The experimental connector now captures metadata for image, video, audio, document and sticker messages and downloads new media from selected private contacts into local storage with a seven-day default retention period. This is only the transport/storage layer. An opt-in Python processor now supports image description/OCR, voice transcription through a separately deployed speech endpoint, MP4 frame/audio extraction and PDF text/scanned-page processing. Cloud media is disabled by default. The processor is not yet wired end-to-end to connector message events or automatic replies; see [Media and Voice Understanding](docs/MEDIA_UNDERSTANDING.md).
 
 
+## Environment configuration
+
+CONVOMITRA loads environment settings from a project-root `.env` file when the Python dashboard or simulator starts. Copy `.env.example` to `.env` and add your own credentials. The real `.env` file is ignored by Git; never commit secrets. Existing shell environment variables take precedence over values in `.env`.
+
+For the hosted NVIDIA provider, set `NVIDIA_API_KEY`. The dashboard defaults to NVIDIA Nemotron Ultra. To use local Ollama instead, set `CONVOMITRA_LLM_PROVIDER=ollama`. Missing NVIDIA credentials cause generation to fail clearly; they do not trigger a silent provider fallback.
+
 ## Local history-learning dashboard
 
 The first dashboard slice is available on the feature/history-learning-dashboard branch. It provides a responsive local UI to:
