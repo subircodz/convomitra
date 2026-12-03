@@ -57,7 +57,7 @@ Design direction:
 - Accessible contrast, readable typography, and restrained motion.
 - No WhatsApp logo, copied iconography, or misleading implication of Meta affiliation.
 
-An initial working dashboard for connector status, explicit contact selection, history import, and style-profile review is implemented. The broader dashboard controls remain planned.
+An initial working dashboard for connector status, explicit contact selection, history import, and style-profile review is implemented. The dashboard now also displays the live WhatsApp pairing QR and pairing state from the loopback-only connector API; the QR is cleared after connection or disconnection and refreshed when a new QR is issued. The broader dashboard controls remain planned.
 
 ### 3. Personal contact assistant
 
@@ -151,7 +151,7 @@ This project is in active core development. Deterministic policy, persistence, o
 | Conversation drafting and contact-style evidence | Implemented with SQLite history, relationship-aware prompts, bounded owner-authored examples from the same contact, Ollama adapter, and experimental NVIDIA Nemotron adapter; not connected to WhatsApp |
 | Contact communication profiles and bounded context models | Implemented and tested; history persistence and model prompt integration now implemented |
 | Language generation and automatic language detection | Ollama and NVIDIA adapters plus simulator implemented; language quality, automatic detection, and code-switching validation pending. Repeatable synthetic evaluation protocol documented |
-| Dashboard | Initial local dashboard implemented for connector status, candidate selection, history import, and profile review; full configuration/activity UI remains planned |
+| Dashboard | Initial local dashboard implemented for connector status, live QR pairing, candidate selection, history import, and profile review; full configuration/activity UI remains planned |
 | Audit logging and emergency stop | Implemented in the provider-independent core and tested |
 | Outbound delivery state and conservative retry controls | Implemented in the provider-independent core and tested; not yet connected to a provider |
 | Automated tests | Established; current CI checks run tests and Ruff |
