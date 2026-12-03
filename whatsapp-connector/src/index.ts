@@ -202,9 +202,11 @@ async function connect() {
     if (update.qr) {
       pairingStatus = 'waiting_for_scan';
       pairingUpdatedAt = new Date().toISOString();
-      qrcode.generate(update.qr, { small: true }, output => { pairingQr = output; });
       console.log('Scan this QR using WhatsApp > Linked Devices > Link a Device:');
-      qrcode.generate(update.qr, { small: true });
+      qrcode.generate(update.qr, { small: true }, output => {
+        pairingQr = output;
+        console.log(output);
+      });
     }
     if (update.connection === 'connecting' && !pairingQr) {
       pairingStatus = 'pairing';
