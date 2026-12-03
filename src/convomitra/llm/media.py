@@ -42,6 +42,7 @@ class OptInCloudMediaProcessor:
         vision_base_url: str = "https://integrate.api.nvidia.com/v1",
         transcription_base_url: str | None = None,
         transcription_model: str | None = None,
+        transcription_api_key: str | None = None,
         timeout_seconds: float = 90.0,
         max_media_bytes: int = 20 * 1024 * 1024,
     ) -> None:
@@ -61,6 +62,7 @@ class OptInCloudMediaProcessor:
             if transcription_base_url else None
         )
         self.transcription_model = transcription_model
+        self.transcription_api_key = (transcription_api_key or os.environ.get("CONVOMITRA_TRANSCRIPTION_API_KEY", "")).strip()
         self.timeout_seconds = timeout_seconds
         self.max_media_bytes = max_media_bytes
         if enabled and not self.api_key:
@@ -164,14 +166,16 @@ class OptInCloudMediaProcessor:
             f"Content-Type: {mime_type}\r\n\r\n".encode() + data + b"\r\n"
         )
         chunks.append(f"--{boundary}--\r\n".encode())
+        headers = {
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "Accept": "application/json",
+        }
+        if self.transcription_api_key:
+            headers["Authorization"] = f"Bearer {self.transcription_api_key}"
         request = Request(
             self.transcription_endpoint,
             data=b"".join(chunks),
-            headers={
-                "Authorization": f"Bearer {self.api_key}",
-                "Content-Type": f"multipart/form-data; boundary={boundary}",
-                "Accept": "application/json",
-            },
+            headers=headers,
             method="POST",
         )
         try:
