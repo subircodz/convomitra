@@ -7,8 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote
-from urllib.request import Request, urlopen
 from datetime import UTC, datetime
+from urllib.request import Request, urlopen
 
 from convomitra.core.communication import (
     CommunicationTone, ContactCommunicationProfile, LanguagePreference, Relationship,
@@ -17,6 +17,7 @@ from convomitra.core.communication import (
 from convomitra.core.contact_profiles import ContactProfileStore
 from convomitra.core.contact_policy import SenderKind
 from convomitra.core.conversation_engine import ConversationEngine
+from convomitra.core.conversation_history import ConversationHistoryStore
 from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.history_learning import StyleProfileReviewStore, sync_selected_history
 from convomitra.llm.ollama import OllamaTextGenerator
@@ -113,13 +114,12 @@ def draft_live_inbound(data: dict) -> dict:
         application_database=APP_DB,
         exclude_message_key=message_id,
     )
+    sync_reviewed_contact_profiles()
     engine = ConversationEngine(
         provider="whatsapp-linked-device",
         approved_contacts=ApprovedContactStore(APP_DB),
         profiles=ContactProfileStore(APP_DB),
-        history=__import__(
-            "convomitra.core.conversation_history", fromlist=["ConversationHistoryStore"]
-        ).ConversationHistoryStore(APP_DB),
+        history=ConversationHistoryStore(APP_DB),
         generator=OllamaTextGenerator(
             model=os.environ.get("CONVOMITRA_OLLAMA_MODEL", "phi3:mini"),
             base_url=os.environ.get("CONVOMITRA_OLLAMA_URL", "http://127.0.0.1:11434"),
