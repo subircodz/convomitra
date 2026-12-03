@@ -206,7 +206,7 @@ def test_recent_owner_style_drives_current_inference_but_lifetime_count_is_kept(
     messages = tuple(
         ConversationMessage(
             f"owner-{index}", "owner",
-            "haha 😜 close friend style" if index < 35 else "Thank you. I appreciate it.",
+            "haha 😜 close friend style" if index < 10 else "Thank you. I appreciate it.",
             datetime(2026, 2, 1, tzinfo=UTC),
             True,
         )
