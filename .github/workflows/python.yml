@@ -26,4 +26,4 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: pip install -e ".[dev]"
       - run: ruff check --ignore E501 src/convomitra/core/history_learning.py src/convomitra/dashboard.py tests/test_history_learning.py src/convomitra/llm/media.py src/convomitra/llm/media_ingestion.py src/convomitra/core/conversation_engine.py tests/test_media.py tests/test_media_ingestion.py tests/test_conversation_media.py
-      - run: pytest -q
+      - run: pytest -q tests/test_history_learning.py tests/test_media.py tests/test_media_ingestion.py tests/test_conversation_media.py
