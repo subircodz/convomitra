@@ -294,3 +294,19 @@ Topics related to this project include:
 Generated replies pass through a provider-independent deterministic check. Unknown activity, location, availability, and meeting questions are not automatically escalated just because the owner-specific answer is unknown. The model is instructed to keep the conversation moving with a natural, noncommittal deflection. The check rejects selected unsupported first-person state/location claims, obvious meeting commitments without owner authorisation, and exact repetitions of contact-authored messages.
 
 This enables autonomous handling of routine uncertainty without inventing facts or accepting commitments. The lexical checks cover only selected phrasings and are not a multilingual semantic guarantee. Paraphrased hallucinations may still pass. No WhatsApp dispatch is implemented yet.
+
+
+## Communication style learning
+
+The approved direction is to give Nemotron a grounded, continuously improving picture of the owner's communication style through four connected capabilities:
+
+1. **Global owner style:** A general profile of the owner's message length, vocabulary, spelling/transliteration, language mixing, punctuation, emoji habits, and recurring conversational patterns.
+2. **Contact-specific style:** A separate profile for how the owner communicates with each approved contact, including formality, warmth, language, humour, teasing, and nicknames.
+3. **Continuous adaptation:** Profiles update from reliably attributed, actually sent owner messages. Unconfirmed AI drafts are never treated as the owner's writing.
+4. **Nemotron context:** Before drafting, Nemotron receives the global profile, the relevant contact profile, that contact's bounded conversation history, and a small set of relevant owner-authored examples.
+
+This is profile learning and retrieval, not automatic model fine-tuning. Incoming contact messages provide context but are not examples of the owner's writing. Contact data and examples must never leak across conversations. Learning is separate from contact approval and message-send authorization.
+
+Historical chat import and live WhatsApp ingestion are separate capabilities. An explicit chat export can be imported only after the owner confirms the conversation and author mapping. A live provider can contribute only the events it actually exposes; arbitrary historical WhatsApp access must not be assumed. The learning system will include opt-in, per-contact pause/reset/delete controls, retention limits, sensitive-content exclusions, and attribution checks.
+
+See [Communication Style Learning](docs/STYLE_LEARNING.md) for the detailed design and evaluation criteria. **This learning pipeline is approved but not implemented yet.**
