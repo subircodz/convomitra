@@ -104,7 +104,7 @@ def build_contact_language_style_evidence(
         "korchish", "achis", "aachis", "khabi", "khas",
     }
     tumi_forms = {
-        "tumi", "tomar", "tomake", "tomader", "koro", "korcho",
+        "tumi", "tomar", "tomake", "tomader", "tumader", "tumar", "tumake", "koro", "korcho",
         "korchho", "acho", "achho", "khabe", "khao",
     }
     regional_markers = {
