@@ -62,7 +62,9 @@ def infer_style_profile(messages: tuple[ConversationMessage, ...]) -> dict[str, 
     surfaced instead of silently labelling Bengali text as Assamese or vice versa.
     """
     owner = [m for m in messages if m.is_from_owner and _safe_owner_example(m.text)]
-    examples = owner[-12:]
+    # Analyse every eligible owner-authored message. Keep only a few examples for display.
+    examples = owner
+    displayed_examples = owner[-5:]
     if not examples:
         return {
             "evidence_level": "none",
@@ -128,6 +130,7 @@ def infer_style_profile(messages: tuple[ConversationMessage, ...]) -> dict[str, 
     return {
         "evidence_level": "owner_message_history",
         "sample_count": len(examples),
+        "analysis_message_count": len(examples),
         "language": language,
         "script": script,
         "code_switching": code_switching,
@@ -137,7 +140,7 @@ def infer_style_profile(messages: tuple[ConversationMessage, ...]) -> dict[str, 
         "average_message_chars": avg_length,
         "relationship": "not_inferred",
         "observations": observations,
-        "examples": [m.text[:240] for m in examples[-5:]],
+        "examples": [m.text[:240] for m in displayed_examples],
     }
 
 
