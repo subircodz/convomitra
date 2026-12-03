@@ -139,6 +139,10 @@ def build_prompt(
             "style when newer, clear evidence shows the relationship has changed. "
             "Humour and teasing should adapt to repeated recent owner-authored examples "
             "to this same contact, not only old examples.",
+            "The saved allow_humour and allow_teasing flags are permission ceilings, not "
+            "instructions to use humour or teasing. Use them only when the recent conversation "
+            "and current relationship context make that style appropriate. A previously playful "
+            "close-friend setting must not force teasing into a changed or more serious relationship.",
             "Use respectful language for elders and professional language for managers.",
             "For sensitive, serious, ambiguous, or personally consequential topics, "
             "choose human_review.",
