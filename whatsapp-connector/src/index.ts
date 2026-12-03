@@ -132,6 +132,12 @@ function saveMessage(m: WAMessage, source: string) {
   let kind = mediaType ? mediaType.replace('Message', '') : 'text';
   let body = typeof node.conversation === 'string' ? node.conversation : (node.extendedTextMessage?.text ?? '');
   if (!body && mediaType) body = node[mediaType]?.caption ?? '';
+  const reactionText = typeof node.reactionMessage?.text === 'string'
+    ? node.reactionMessage.text : '';
+  if (!body && reactionText) {
+    body = '[WhatsApp reaction: ' + reactionText + ']';
+    kind = 'reaction';
+  }
   if (!body && !mediaType) return;
   const fromMe = m.key.fromMe === true;
   const ts = Number(m.messageTimestamp ?? Math.floor(Date.now() / 1000));
@@ -317,9 +323,13 @@ async function requestLiveDraft(message: WAMessage) {
   if (remoteJid.endsWith('@g.us') || remoteJid.endsWith('@broadcast')) return;
   const node = message.message as Record<string, any> | undefined;
   if (!node) return;
-  const textBody = typeof node.conversation === 'string'
+  let textBody = typeof node.conversation === 'string'
     ? node.conversation
     : (node.extendedTextMessage?.text ?? '');
+  const reactionText = typeof node.reactionMessage?.text === 'string'
+    ? node.reactionMessage.text : '';
+  const isReactionEvent = !textBody.trim() && Boolean(reactionText);
+  if (isReactionEvent) textBody = '[The contact reacted to a message with ' + reactionText + ']';
   if (typeof textBody !== 'string' || !textBody.trim()) return;
 
   const mapping = (remoteJid.endsWith('@lid') || remoteJid.endsWith('@hosted.lid'))
@@ -342,6 +352,7 @@ async function requestLiveDraft(message: WAMessage) {
         contactId: contactJid,
         messageId: remoteJid + ':' + messageId + ':0',
         text: textBody.trim(),
+        messageType: isReactionEvent ? 'reaction' : 'text',
         timestamp: Number(message.messageTimestamp ?? Math.floor(Date.now() / 1000))
       })
     });
