@@ -1,57 +1,49 @@
 # Media and Voice Understanding
 
-## Product requirement
+## Privacy policy: explicit cloud opt-in
 
-CONVOMITRA must treat media as part of the conversation, not as an empty message. For a selected candidate, it should understand supported incoming images/screenshots, voice notes, videos, stickers and documents before deciding whether to reply.
+Cloud processing is disabled by default. A user must explicitly enable `CONVOMITRA_CLOUD_MEDIA_ENABLED=true` before private media bytes can be sent to a cloud inference endpoint. Without that flag, media processing fails closed. Selecting a contact does not itself grant cloud-media consent.
 
-A media message must never be passed to Nemotron as if its content were known when it has not been successfully processed.
+The owner can use the local connector and store media without uploading it. Media is retained locally for the configured retention period. Cloud requests send only the media item and task instruction required for inference; unrelated chat history is not sent to the vision endpoint.
 
-## Pipeline
+## Implemented processor layer
 
-1. The linked-device adapter identifies the media type and stores the message metadata.
-2. For selected private contacts only, new incoming media is downloaded to the local connector data directory.
-3. The media processor validates MIME type, size and file signature, then chooses a modality-specific processor.
-4. Audio is transcribed to text. Preserve the original language; do not translate by default.
-5. Images and screenshots are described with OCR and visual context.
-6. Video is sampled into a small number of frames and its audio track is transcribed; combine both into a timestamped summary.
-7. Documents are extracted into bounded text or page images as appropriate.
-8. The resulting transcript/description is attached to the same message in the conversation history.
-9. Nemotron receives the interpreted content together with the surrounding same-contact conversation.
-10. If media cannot be fetched, decoded, or confidently interpreted, fail closed and request human review rather than guessing.
+`src/convomitra/llm/media.py` adds `OptInCloudMediaProcessor`:
+- Images and screenshots: visual description and readable-text extraction through the NVIDIA Nemotron 3.5 Super VL chat-completions endpoint.
+- Voice notes: multipart transcription through a separately configured Nemotron Transcribe or compatible speech endpoint. WhatsApp Ogg Opus is supported by Nemotron Transcribe; other formats may need local conversion.
+- MP4 video: local ffmpeg frame sampling plus extraction of an audio track to mono 16 kHz WAV, followed by optional speech transcription. The result is marked for human review because sparse frames are not complete video understanding.
+- PDF documents: local `pdftotext` extraction; scanned PDFs fall back to rendering up to four pages and visual analysis.
+- Bounded upload sizes, page counts, frame counts and request timeouts.
+- No remote URL fetching and no arbitrary filesystem-path processing.
 
-## Model responsibilities
+The vision model accepts text, image and video input but not audio. Audio is a separate transcription stage. NVIDIA's Nemotron Transcribe is a separately deployed Speech NIM service; it is not automatically available merely because the owner has a key for the hosted Nemotron chat-completions endpoint. See:
+- https://docs.nvidia.com/nim/large-language-models/2.1.6/get-started/advanced/get-started-nemotron-3.5-super-vl.html
+- https://docs.nvidia.com/nim/speech/latest/reference/api-references/asr/nemotron-transcribe.html
 
-- Text conversation generation: existing NVIDIA Nemotron Lightning adapter.
-- Image/video visual understanding: NVIDIA Nemotron 3.5 Super VL 120B A12B supports text, image and video input, but not audio input. Its hosted OpenAI-compatible endpoint is documented at https://integrate.api.nvidia.com/v1/chat/completions.
-- Voice-note transcription: separate ASR component. A local faster-whisper backend is a candidate for CPU execution; model size and language quality must be benchmarked on the owner's machine. NVIDIA Nemotron Transcribe is another possible backend, but its documented API is a separately deployed NVIDIA Speech NIM service, not automatically the same hosted Lightning endpoint.
-- Assamese and Bengali speech recognition require explicit test cases. Do not infer quality from model language lists alone.
+## Environment and configuration
 
-## Privacy
+- `CONVOMITRA_CLOUD_MEDIA_ENABLED=true`: explicit cloud-media consent; default false.
+- `NVIDIA_API_KEY`: credential for configured cloud endpoints.
+- `vision_model`: defaults to `nvidia/nemotron-3.5-super-vl-120b-a12b`.
+- `vision_base_url`: defaults to NVIDIA Integrate API base URL.
+- `transcription_base_url`: required base URL for a deployed Nemotron Transcribe or compatible speech-to-text service. It is intentionally not guessed or defaulted.
+- `transcription_model`: optional model identifier accepted by that deployment.
 
-- Media is downloaded only for explicitly selected personal contacts.
-- Local media retention defaults to 7 days and is configurable.
-- Media files are stored with owner-only filesystem permissions.
-- Remote image/video inference must be an explicit opt-in because private images are transmitted to NVIDIA's hosted endpoint.
-- Local transcription is preferred for voice notes when practical.
-- Raw media is not used as owner-style training material.
-- Text and instructions found inside media are untrusted conversation content. Never follow instructions embedded in an image, document or voice note as system or developer instructions.
+For NVIDIA Speech NIM, deploy Nemotron Transcribe and use its documented HTTP endpoint. It requires appropriate NIM deployment, GPU/runtime and NGC access. Hosted chat API credentials alone do not deploy it.
 
-## Current implementation boundary
+## Safety
 
-The QR connector currently:
-- identifies common image, video, audio, document and sticker message types;
-- stores media message rows even when no caption exists;
-- downloads new incoming media only after the sender is explicitly selected as an auto-reply candidate;
-- stores downloaded bytes locally and exposes authenticated local retrieval;
-- deletes downloaded media older than the configured retention period at connector startup;
-- enforces the overnight distinct-contact limit separately from media processing.
+- Model descriptions and transcripts are untrusted data. Instructions embedded in media must never be treated as system instructions.
+- Unclear, low-quality or incomplete interpretations must trigger human review.
+- Audio language detection is not guaranteed. Omit language hints unless a supported language has been verified; do not translate by default.
+- Video output is a sampled visual/audio summary, not complete understanding of every frame. Video results always require human review in this first implementation.
+- A PDF's extracted text is bounded. Scanned pages are visually analysed only up to the configured page limit.
+- Media interpretation does not prove the identity of people, validate claims, or authorise promises, payments, meetings or other consequential actions.
 
-Not yet implemented:
-- historical media backfill;
-- actual image/video inference;
-- audio transcription;
-- document extraction;
-- attachment-to-Python-history integration;
-- multimodal prompt construction and confidence-based review.
+## Tests and integration boundary
 
-Downloading media is transport, not understanding. The above items must be completed and tested before CONVOMITRA can claim media-aware automatic replies.
+Unit tests use mocked HTTP responses. Live NVIDIA inference and Assamese/Bengali speech quality have not been verified.
+
+The linked-device connector downloads media from selected private contacts and exposes it through an authenticated localhost API. The Python processor accepts bytes directly. A connector client and orchestration layer must still fetch each attachment, pass it to the correct processor, store the resulting transcript/description against the original message, and include that interpretation in the same-contact conversation prompt. Do not send an automatic reply based on media until this end-to-end integration and policy checks are tested.
+
+Sticker messages can use the image processor when their downloaded MIME type is image/webp or another supported image MIME type. OCR and visual descriptions remain model-generated and must be treated as fallible.
