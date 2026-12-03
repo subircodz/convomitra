@@ -196,8 +196,9 @@ def test_prompt_includes_language_and_grounding_rules(tmp_path) -> None:
     assert '"language_preference": "auto"' in generator.prompts[0]
     assert "Assamese and Bengali are distinct languages." in generator.prompts[0]
     assert "Do not initiate a topic or send a follow-up." in generator.prompts[0]
-    assert "A meeting invitation or request for a future commitment must not be accepted" in generator.prompts[0]
     assert "Do not guess, infer, or make up an answer." in generator.prompts[0]
+    assert "Do not choose human_review merely because the decision is unknown." in generator.prompts[0]
+    assert "natural, brief deflection" in generator.prompts[0]
 
 
 def test_duplicate_inbound_is_not_generated_twice(tmp_path) -> None:
@@ -229,33 +230,45 @@ def test_profile_language_preference_is_passed_to_model(tmp_path) -> None:
     assert '"language_preference": "assamese"' in generator.prompts[0]
 
 
-def test_unknown_owner_location_question_forces_review_even_if_model_answers(tmp_path) -> None:
+def test_unknown_owner_location_question_allows_safe_deflection(tmp_path) -> None:
     engine, _ = setup_engine(
-        tmp_path, {"action": "reply", "text": "Office a achi, tui kothay?", "reaction": None},
+        tmp_path, {"action": "reply", "text": "Office naki? 😄 Ki khobor tor?", "reaction": None},
         relationship=Relationship.CLOSE_FRIEND,
     )
     result = engine.draft_for_inbound(
         make_message("location", "contact-1", "ki koro? office a niki?", 1),
         sender_kind=SenderKind.PERSONAL,
     )
-    assert result.action is DraftAction.HUMAN_REVIEW
-    assert result.status is DraftStatus.REQUIRES_REVIEW
-    assert result.reason == "owner_state_unknown_requires_review"
-    assert result.text is None
+    assert result.action is DraftAction.REPLY
+    assert result.status is DraftStatus.READY
+    assert result.text == "Office naki? 😄 Ki khobor tor?"
 
 
-def test_meeting_request_forces_review_even_if_model_accepts(tmp_path) -> None:
+def test_meeting_request_allows_noncommittal_reply(tmp_path) -> None:
     engine, _ = setup_engine(
-        tmp_path, {"action": "reply", "text": "Kalke dekha korbo!", "reaction": None},
+        tmp_path, {"action": "reply", "text": "Dekhi re 😄 Tui ki plan korchis?", "reaction": None},
         relationship=Relationship.CLOSE_FRIEND,
     )
     result = engine.draft_for_inbound(
         make_message("meeting", "contact-1", "kalke dekha korbi?", 1),
         sender_kind=SenderKind.PERSONAL,
     )
+    assert result.action is DraftAction.REPLY
+    assert result.status is DraftStatus.READY
+
+
+def test_meeting_acceptance_without_owner_authorisation_requires_review(tmp_path) -> None:
+    engine, _ = setup_engine(
+        tmp_path, {"action": "reply", "text": "Sure, let's meet tomorrow!", "reaction": None},
+        relationship=Relationship.CLOSE_FRIEND,
+    )
+    result = engine.draft_for_inbound(
+        make_message("meeting-accept", "contact-1", "kalke dekha korbi?", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
     assert result.action is DraftAction.HUMAN_REVIEW
     assert result.status is DraftStatus.REQUIRES_REVIEW
-    assert result.reason == "meeting_decision_requires_owner_review"
+    assert result.reason == "unsupported_meeting_commitment_requires_review"
 
 
 def test_draft_repeating_contact_message_forces_review(tmp_path) -> None:
@@ -276,13 +289,13 @@ def test_draft_repeating_contact_message_forces_review(tmp_path) -> None:
     assert result.reason == "draft_repeats_contact_message"
 
 
-def test_unsupported_first_person_state_claim_forces_review(tmp_path) -> None:
+def test_unsupported_owner_location_claim_requires_review(tmp_path) -> None:
     engine, _ = setup_engine(
-        tmp_path, {"action": "reply", "text": "I'm good, thanks!", "reaction": None},
+        tmp_path, {"action": "reply", "text": "I'm at the office right now.", "reaction": None},
         relationship=Relationship.CLOSE_FRIEND,
     )
     result = engine.draft_for_inbound(
-        make_message("how-are-you", "contact-1", "How are you?", 1),
+        make_message("where", "contact-1", "Where are you?", 1),
         sender_kind=SenderKind.PERSONAL,
     )
     assert result.action is DraftAction.HUMAN_REVIEW
