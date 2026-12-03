@@ -8,7 +8,7 @@
 
 CONVOMITRA is a planned self-hosted AI-powered personal communication assistant for WhatsApp. It is being designed to help a person manage selected conversations with configurable rules, contact controls, language-aware responses, and clear safeguards.
 
-> **Project status:** Early development. An experimental QR-linked connector, local history importer, contact-isolated style-profile analyser, and loopback-only dashboard are now implemented on the history-learning feature branch. QR pairing and real WhatsApp history availability still require device testing. The dashboard does not send messages, and inferred style overrides are not yet connected to live prompt generation. Feature descriptions below distinguish tested components from unverified end-to-end behavior.
+> **Project status:** Early development. An experimental QR-linked connector, local history importer, contact-isolated style-profile analyser, and loopback-only dashboard are now implemented on the history-learning feature branch. QR pairing and real WhatsApp history availability still require device testing. The dashboard does not send messages. Live drafting supports local Ollama by default and optional hosted NVIDIA Nemotron Ultra; outbound WhatsApp sending remains disabled. Feature descriptions below distinguish tested components from unverified end-to-end behavior.
 
 ## What is CONVOMITRA?
 
@@ -222,7 +222,7 @@ python -m convomitra.simulator --provider nvidia
 
 The example above reads the existing OpenCode NVIDIA credential into the current shell environment without printing it. It assumes the OpenCode credential file exists at the standard Linux path. Alternatively, set `NVIDIA_API_KEY` through your own secret manager. Never paste the key into source code, chat, or Git. NVIDIA receives the bounded conversation history and style examples supplied to the simulator, which may include imported personal chat text.
 
-The NVIDIA adapter uses the OpenAI-compatible chat-completions endpoint, requests JSON mode, and disables Nemotron thinking for short structured conversation decisions. Empty final content and token-truncated responses are rejected. Ollama remains the default local provider and fallback.
+The NVIDIA adapter uses the OpenAI-compatible chat-completions endpoint and Nemotron Ultra's `reasoning_effort` control. Hosted Ultra does not advertise structured-output mode, so CONVOMITRA asks for JSON in the prompt and validates the returned object locally. Empty final content and token-truncated responses are rejected. Ollama remains the default local provider; switch the live dashboard to NVIDIA with `CONVOMITRA_LLM_PROVIDER=nvidia` and a securely supplied `NVIDIA_API_KEY`. The live provider can also be switched back to Ollama with `CONVOMITRA_LLM_PROVIDER=ollama`. When NVIDIA is selected, the bounded conversation history and owner-style examples are sent to NVIDIA's hosted service. Outbound WhatsApp sending remains disabled unless separately enabled in the connector, and this provider change does not enable it.
 
 See [Model Evaluation](docs/MODEL_EVALUATION.md) for the fixed synthetic test set and scoring rubric. This validates the provider adapter and enables repeatable model comparison; it does not validate WhatsApp integration, actual delivery, or the quality of every supported language.
 
