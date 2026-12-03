@@ -5,7 +5,7 @@ import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
-import makeWASocket, { Browsers, DisconnectReason, downloadMediaMessage, useMultiFileAuthState, type Contact, type WAMessage } from '@periskope/baileys';
+import makeWASocket, { Browsers, DisconnectReason, downloadMediaMessage, fetchLatestWaWebVersion, useMultiFileAuthState, type Contact, type WAMessage } from '@periskope/baileys';
 import qrcode from 'qrcode-terminal';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -177,8 +177,18 @@ let ownerJid = '';
 
 async function connect() {
   const auth = await useMultiFileAuthState(authDir);
+  const waVersion = await fetchLatestWaWebVersion();
+
+  if (!waVersion.isLatest) {
+    console.error('Could not retrieve the latest WhatsApp Web version:', waVersion.error);
+    throw new Error('WhatsApp Web version lookup failed. Refusing to connect with a potentially stale version.');
+  }
+
+  console.log('Using WhatsApp Web version:', waVersion.version);
+
   sock = makeWASocket({
     auth: auth.state,
+    version: waVersion.version,
     browser: Browsers.macOS('CONVOMITRA'),
     syncFullHistory: true,
     markOnlineOnConnect: false,
