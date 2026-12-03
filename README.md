@@ -8,7 +8,7 @@
 
 CONVOMITRA is a planned self-hosted AI-powered personal communication assistant for WhatsApp. It is being designed to help a person manage selected conversations with configurable rules, contact controls, language-aware responses, and clear safeguards.
 
-> **Project status:** Early development. Provider-independent policy, state, safety, and delivery-recovery components are being implemented and tested. The WhatsApp adapter and dashboard are not production-ready. A provider-independent conversation engine, SQLite history store, and optional Ollama adapter are implemented, but no live WhatsApp history source or automatic sending is connected. Feature descriptions below distinguish implemented core components from planned end-to-end capabilities.
+> **Project status:** Early development. Provider-independent policy, state, safety, and delivery-recovery components are being implemented and tested. The WhatsApp adapter and dashboard are not production-ready. A provider-independent conversation engine, SQLite history store, optional Ollama adapter, and isolated local conversation simulator are implemented, but no live WhatsApp history source or automatic sending is connected. Feature descriptions below distinguish implemented core components from planned end-to-end capabilities.
 
 ## What is CONVOMITRA?
 
@@ -150,7 +150,7 @@ This project is in active core development. Deterministic policy, persistence, o
 | Approved-contact policy | Implemented in the provider-independent core |
 | Profile-aware conversation drafting | Implemented with SQLite history, relationship-specific prompts, conservative action parsing, and Ollama adapter; not connected to WhatsApp |
 | Contact communication profiles and bounded context models | Implemented and tested; history persistence and model prompt integration now implemented |
-| Language generation and automatic language detection | Ollama adapter and profile-aware prompting implemented; automatic detection, code-switching quality, and live model validation pending |
+| Language generation and automatic language detection | Ollama adapter and local simulator implemented; live model quality, automatic detection, and code-switching validation pending |
 | Dashboard | Design direction documented, implementation not started |
 | Audit logging and emergency stop | Implemented in the provider-independent core and tested |
 | Outbound delivery state and conservative retry controls | Implemented in the provider-independent core and tested; not yet connected to a provider |
@@ -158,9 +158,41 @@ This project is in active core development. Deterministic policy, persistence, o
 
 Features will be marked complete only after implementation and testing. A planned feature should not be treated as available functionality. The current delivery state machine does not send messages and does not prove exactly-once delivery. Actual reconciliation and provider idempotency require a supported provider adapter.
 
+## Try the conversation engine locally
+
+You can test the real conversation engine without another person messaging you and without connecting WhatsApp.
+
+1. Install the project and development tools from the repository root:
+
+   ```bash
+   python -m pip install -e ".[dev]"
+   ```
+
+2. Make sure Ollama is running and the model is available:
+
+   ```bash
+   ollama list
+   ```
+
+   The default model is `phi3:mini`. If it is not installed, run `ollama pull phi3:mini`.
+
+3. Start the local simulator:
+
+   ```bash
+   python -m convomitra.simulator
+   ```
+
+4. Choose a synthetic contact profile and type messages at the prompt. Type `/exit` to stop.
+
+The simulator uses a temporary SQLite database and a synthetic, explicitly approved contact. It preserves generated owner replies as context for the next turn, so you can test multi-turn behavior. It prints proposed replies, reactions, no-response decisions, and review requirements. **It never connects to WhatsApp and has no message-send capability.** The temporary conversation is discarded when the simulator exits.
+
+You can select another Ollama model with `--model MODEL_NAME`, change the local endpoint with `--base-url URL`, or adjust the request timeout with `--timeout SECONDS`.
+
+This validates local model behavior and the provider-independent conversation engine only. It does not validate WhatsApp integration, actual delivery, or the quality of every supported language.
+
 ## Getting started
 
-There is no production-ready installation or run procedure yet. Setup instructions will be added after the application structure, dependencies, configuration format, and supported WhatsApp integration have been established.
+There is no production-ready WhatsApp installation or run procedure yet. The local simulator above is a development test tool, not a WhatsApp client.
 
 For now, follow the repository for development updates and implementation notes.
 
@@ -208,7 +240,7 @@ No third-party automation approach can guarantee that an account will never be r
 
 ### Does CONVOMITRA use a cloud AI service?
 
-The project includes an optional Ollama adapter that defaults to the local phi3:mini model. It has not yet been validated against your running Ollama instance, and it does not send WhatsApp messages.
+The project includes an optional Ollama adapter and a local simulator that defaults to phi3:mini. The simulator can exercise the conversation engine without WhatsApp, but generated language quality still needs validation against the running local model.
 
 ## Dashboard design direction
 
