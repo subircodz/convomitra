@@ -99,3 +99,15 @@ def test_prompt_infers_relationship_and_tone_when_no_profile_is_configured() -> 
     assert '"relationship": "infer_from_same_contact_history"' in prompt
     assert '"tone": "infer_from_owner_style_examples"' in prompt
     assert "If no profile exists, infer the relationship and tone" in prompt
+
+
+def test_style_evidence_excludes_links_and_media_placeholders() -> None:
+    history = (
+        message("1", "owner", "https://example.com/my-profile", True),
+        message("2", "owner", "<Media omitted>", True),
+        message("3", "owner", "Nice to see you again 😄", True),
+    )
+
+    evidence = build_contact_style_evidence(history)
+
+    assert evidence["owner_message_examples"] == ["Nice to see you again 😄"]
