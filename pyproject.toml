@@ -12,7 +12,9 @@ license = { text = "UNLICENSED" }
 authors = [
     { name = "CONVOMITRA contributors" }
 ]
-dependencies = []
+dependencies = [
+    "python-dotenv>=1.0",
+]
 
 [project.scripts]
 convomitra-dashboard = "convomitra.dashboard:main"
