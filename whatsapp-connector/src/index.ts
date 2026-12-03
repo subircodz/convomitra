@@ -174,6 +174,9 @@ let sock: ReturnType<typeof makeWASocket> | undefined;
 let connected = false;
 let reconnecting = false;
 let ownerJid = '';
+let pairingStatus: 'starting' | 'waiting_for_scan' | 'pairing' | 'connected' | 'disconnected' = 'starting';
+let pairingQr: string | null = null;
+let pairingUpdatedAt: string | null = null;
 
 async function connect() {
   const auth = await useMultiFileAuthState(authDir);
@@ -197,17 +200,30 @@ async function connect() {
   sock.ev.on('creds.update', auth.saveCreds);
   sock.ev.on('connection.update', update => {
     if (update.qr) {
+      pairingStatus = 'waiting_for_scan';
+      pairingUpdatedAt = new Date().toISOString();
+      qrcode.generate(update.qr, { small: true }, output => { pairingQr = output; });
       console.log('Scan this QR using WhatsApp > Linked Devices > Link a Device:');
       qrcode.generate(update.qr, { small: true });
     }
+    if (update.connection === 'connecting' && !pairingQr) {
+      pairingStatus = 'pairing';
+      pairingUpdatedAt = new Date().toISOString();
+    }
     if (update.connection === 'open') {
       connected = true;
+      pairingStatus = 'connected';
+      pairingQr = null;
+      pairingUpdatedAt = new Date().toISOString();
       reconnecting = false;
       ownerJid = sock?.user?.id ?? '';
       console.log('WhatsApp linked-device session connected.');
     }
     if (update.connection === 'close') {
       connected = false;
+      pairingStatus = 'disconnected';
+      pairingQr = null;
+      pairingUpdatedAt = new Date().toISOString();
       const disconnectError = update.lastDisconnect?.error as any;
       const status = disconnectError?.output?.statusCode;
       console.error('WhatsApp disconnect details:', {
@@ -262,6 +278,9 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://' + host + ':' + port);
   const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   try {
+    if (req.method === 'GET' && url.pathname === '/pairing') {
+      return sendJson(res, 200, { status: pairingStatus, qr: pairingQr, updatedAt: pairingUpdatedAt });
+    }
     if (req.method === 'GET' && url.pathname === '/health') {
       const used = (db.prepare('SELECT COUNT(*) AS count FROM nightly_contact_usage WHERE local_date=?').get(localDateKey()) as { count: number }).count;
       return sendJson(res, 200, {
