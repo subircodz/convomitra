@@ -12,6 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import unquote
 from urllib.request import Request, urlopen
 
+from convomitra.config import load_project_environment
 from convomitra.core.communication import (
     CommunicationTone,
     ContactCommunicationProfile,
@@ -28,7 +29,6 @@ from convomitra.core.history_learning import StyleProfileReviewStore, sync_selec
 from convomitra.llm.nvidia import DEFAULT_NVIDIA_MODEL, NvidiaNemotronTextGenerator
 from convomitra.llm.ollama import OllamaTextGenerator
 
-from convomitra.config import load_project_environment
 
 load_project_environment()
 
