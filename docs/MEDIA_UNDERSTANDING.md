@@ -27,7 +27,8 @@ The vision model accepts text, image and video input but not audio. Audio is a s
 - `vision_model`: defaults to `nvidia/nemotron-3.5-super-vl-120b-a12b`.
 - `vision_base_url`: defaults to NVIDIA Integrate API base URL.
 - `transcription_base_url`: required base URL for a deployed Nemotron Transcribe or compatible speech-to-text service. It is intentionally not guessed or defaulted.
-- `transcription_model`: optional model identifier accepted by that deployment.
+- `CONVOMITRA_VISION_BASE_URL` and `CONVOMITRA_VISION_MODEL`: optional vision endpoint and model overrides.
+- `CONVOMITRA_TRANSCRIPTION_BASE_URL` and `CONVOMITRA_TRANSCRIPTION_MODEL`: speech endpoint and model. The endpoint must be deployed and reachable; it is not automatically provided by the chat API.
 - `CONVOMITRA_TRANSCRIPTION_API_KEY`: optional credential specifically for the speech endpoint. It is kept separate from `NVIDIA_API_KEY`; the vision key is never forwarded to a local or separately hosted speech service.
 
 For NVIDIA Speech NIM, deploy Nemotron Transcribe and use its documented HTTP endpoint. It requires appropriate NIM deployment, GPU/runtime and NGC access. Hosted chat API credentials alone do not deploy it.
