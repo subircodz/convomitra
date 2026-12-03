@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from convomitra.core.communication import ContactCommunicationProfile, ConversationMessage
-from convomitra.core.style_context import build_contact_style_evidence
+from convomitra.core.style_context import (\n    build_contact_language_style_evidence,\n    build_contact_style_evidence,\n)
 
 
 def message(message_id: str, sender: str, text: str, owner: bool) -> ConversationMessage:
@@ -112,3 +112,63 @@ def test_style_evidence_excludes_links_and_media_placeholders() -> None:
     evidence = build_contact_style_evidence(history)
 
     assert evidence["owner_message_examples"] == ["Nice to see you again 😄"]
+
+
+
+def test_contact_language_evidence_detects_tui_register_from_contact_only() -> None:
+    history = (
+        message("1", "friend-1", "Tui ki koris? Tor bari jabi?", False),
+        message("2", "owner", "Ami ekhanei achi.", True),
+    )
+
+    evidence = build_contact_language_style_evidence(history)
+
+    assert evidence["register_signal"] == "tui_informal"
+    assert evidence["contact_message_examples"] == ["Tui ki koris? Tor bari jabi?"]
+    assert "Ami ekhanei achi." not in str(evidence)
+
+
+def test_contact_language_evidence_detects_tumi_register() -> None:
+    history = (
+        message("1", "friend-1", "Tumi ki koro? Tomar bari kothay?", False),
+    )
+
+    evidence = build_contact_language_style_evidence(history)
+
+    assert evidence["register_signal"] == "tumi"
+
+
+def test_contact_language_evidence_preserves_regional_colloquial_examples() -> None:
+    history = (
+        message(
+            "1", "friend-1",
+            "Aaske tumader ghorer shaamne aaisilam.", False,
+        ),
+    )
+
+    evidence = build_contact_language_style_evidence(history)
+
+    assert evidence["regional_colloquial_markers"] == ["aaisilam"]
+    assert evidence["contact_message_examples"] == [
+        "Aaske tumader ghorer shaamne aaisilam."
+    ]
+
+
+def test_prompt_includes_contact_language_register_evidence() -> None:
+    from convomitra.core.communication import build_conversation_context
+    from convomitra.core.conversation_engine import build_prompt
+
+    history = (
+        message("1", "friend-1", "Aaske tumader ghorer shaamne aaisilam.", False),
+    )
+    context = build_conversation_context(
+        contact_id="friend-1",
+        history=history,
+        profile=ContactCommunicationProfile(contact_id="friend-1"),
+    )
+
+    prompt = build_prompt(context)
+
+    assert '"contact_language_style_evidence"' in prompt
+    assert '"aaisilam"' in prompt
+    assert "Do not convert colloquial or regional Bengali into formal or textbook Bengali." in prompt
