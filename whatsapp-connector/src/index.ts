@@ -324,7 +324,7 @@ const server = createServer(async (req, res) => {
       });
     }
     if (req.method === 'GET' && url.pathname === '/contacts') {
-      const rows = db.prepare('SELECT c.jid,c.name,c.notify,c.verified_name,CASE WHEN a.enabled=1 THEN 1 ELSE 0 END AS auto_reply_candidate FROM contacts c LEFT JOIN candidates a ON a.jid=c.jid ORDER BY COALESCE(NULLIF(c.name,''),NULLIF(c.notify,''),c.jid)').all();
+      const rows = db.prepare(`SELECT c.jid,c.name,c.notify,c.verified_name,CASE WHEN a.enabled=1 THEN 1 ELSE 0 END AS auto_reply_candidate FROM contacts c LEFT JOIN candidates a ON a.jid=c.jid ORDER BY COALESCE(NULLIF(c.name,''),NULLIF(c.notify,''),c.jid)`).all();
       return sendJson(res, 200, rows);
     }
     if (req.method === 'GET' && url.pathname === '/media') {
