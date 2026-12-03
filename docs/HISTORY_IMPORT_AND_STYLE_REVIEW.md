@@ -42,7 +42,7 @@ In another terminal, from the repository root:
 
     python -m convomitra.dashboard
 
-Open http://127.0.0.1:8780. The dashboard binds to loopback only. It reads the connector token locally and never displays it. Select contacts, then click "Sync history & analyse selected". Only selected private candidates are imported. For live text drafting, keep this dashboard running and configure either the local Ollama provider or the hosted NVIDIA provider. Ollama remains the default.
+Open http://127.0.0.1:8780. The dashboard binds to loopback only. It reads the connector token locally and never displays it. Select contacts, then click "Sync history & analyse selected". Only selected private candidates are imported. For live text drafting, keep this dashboard running and configure the hosted NVIDIA provider or explicitly select local Ollama. NVIDIA Nemotron Ultra is the default live provider.
 
 Paths can be overridden with:
 - CONVOMITRA_CONNECTOR_DB
@@ -53,7 +53,7 @@ Paths can be overridden with:
 - CONVOMITRA_OLLAMA_MODEL (default: phi3:mini)
 - CONVOMITRA_OLLAMA_URL (default: http://127.0.0.1:11434)
 - CONVOMITRA_OLLAMA_TIMEOUT (default: 90 seconds)
-- CONVOMITRA_LLM_PROVIDER (`ollama` by default; set to `nvidia` for hosted Nemotron)
+- CONVOMITRA_LLM_PROVIDER (`nvidia` by default; set to `ollama` for local inference)
 - NVIDIA_API_KEY (required only when `CONVOMITRA_LLM_PROVIDER=nvidia`; keep it outside source control)
 - CONVOMITRA_NVIDIA_MODEL (default: `nvidia/nemotron-3-ultra-550b-a55b`)
 - CONVOMITRA_NVIDIA_URL (default: `https://integrate.api.nvidia.com/v1`)
