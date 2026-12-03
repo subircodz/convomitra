@@ -21,9 +21,8 @@ let activeEnd = process.env.CONVOMITRA_ACTIVE_END ?? '07:30';
 let scheduleEnabled = true;
 let operatingMode: 'manual' | 'automatic' | 'paused' = 'manual';
 const manualTakeoverPauseMs = 60 * 60 * 1000;
-// Live sending requires two explicit environment settings and is restricted to one exact JID.
-const liveReplyContactJid = (process.env.CONVOMITRA_LIVE_REPLY_CONTACT_JID ?? '').trim();
-const outboundDispatchEnabled = process.env.CONVOMITRA_ENABLE_OUTBOUND_DISPATCH === 'true' && liveReplyContactJid.length > 0;
+// Global sending remains opt-in. Each contact also needs its own database permission.
+const outboundDispatchEnabled = process.env.CONVOMITRA_ENABLE_OUTBOUND_DISPATCH === 'true';
 const configuredContactLimit = Number(process.env.CONVOMITRA_MAX_NIGHTLY_CONTACTS ?? 5);
 const maxNightlyContacts = Number.isFinite(configuredContactLimit) ? Math.min(5, Math.max(1, Math.floor(configuredContactLimit))) : 5;
 const mediaRetentionDays = Math.max(1, Number(process.env.CONVOMITRA_MEDIA_RETENTION_DAYS ?? 7));
@@ -87,6 +86,11 @@ db.exec([
   'CREATE TABLE IF NOT EXISTS group_rules (group_jid TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, keywords_json TEXT NOT NULL DEFAULT \'[]\', match_mode TEXT NOT NULL DEFAULT \'all\', days_json TEXT NOT NULL DEFAULT \'[1,2,3,4,5]\', start_time TEXT NOT NULL DEFAULT \'09:00\', end_time TEXT NOT NULL DEFAULT \'17:00\', timezone TEXT NOT NULL DEFAULT \'Asia/Kolkata\', updated_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS group_match_events (message_key TEXT PRIMARY KEY, group_jid TEXT NOT NULL, sender_jid TEXT NOT NULL, matched_keywords_json TEXT NOT NULL, matched_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'matched_dry_run\')'
 ].join(';'));
+
+const candidateColumns = db.prepare('PRAGMA table_info(candidates)').all() as { name: string }[];
+if (!candidateColumns.some(column => column.name === 'auto_reply_enabled')) {
+  db.exec('ALTER TABLE candidates ADD COLUMN auto_reply_enabled INTEGER NOT NULL DEFAULT 0 CHECK (auto_reply_enabled IN (0, 1))');
+}
 
 const settingInsert = db.prepare('INSERT OR IGNORE INTO connector_settings (setting_key,setting_value) VALUES (?,?)');
 settingInsert.run('timezone', timezone);
@@ -368,7 +372,7 @@ async function requestLiveDraft(message: WAMessage) {
     }
     if (result.status === 'ready' && result.action === 'reply' && typeof result.text === 'string') {
       console.log('CONVOMITRA draft for approved contact ' + contactJid + ': ' + result.text);
-      if (outboundDispatchEnabled && contactJid === liveReplyContactJid) {
+      if (outboundDispatchEnabled && result.autoReplyEnabled === true) {
         const delivery = await fetch('http://' + host + ':' + port + '/messages', {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
@@ -376,7 +380,7 @@ async function requestLiveDraft(message: WAMessage) {
         });
         const deliveryResult = await delivery.json() as Record<string, unknown>;
         if (delivery.ok && deliveryResult.accepted === true) {
-          console.log('CONVOMITRA sent one reply to the configured single contact.');
+          console.log('CONVOMITRA sent one reply to a contact with automatic replies explicitly enabled.');
         } else {
           console.warn('CONVOMITRA kept the reply unsent:', deliveryResult.error ?? delivery.status);
         }
@@ -595,7 +599,7 @@ const server = createServer(async (req, res) => {
       return sendJson(res, 200, { saved: true, groupJid: jid, enabled, keywords, matchMode, days, start, end, timezone: zone });
     }
     if (req.method === 'GET' && url.pathname === '/contacts') {
-      const rows = db.prepare(`SELECT c.jid,c.name,c.notify,c.verified_name,CASE WHEN a.enabled=1 THEN 1 ELSE 0 END AS auto_reply_candidate FROM contacts c LEFT JOIN candidates a ON a.jid=c.jid ORDER BY COALESCE(NULLIF(c.name,''),NULLIF(c.notify,''),c.jid)`).all();
+      const rows = db.prepare(`SELECT c.jid,c.name,c.notify,c.verified_name,CASE WHEN a.enabled=1 THEN 1 ELSE 0 END AS auto_reply_candidate,CASE WHEN a.auto_reply_enabled=1 THEN 1 ELSE 0 END AS auto_reply_enabled FROM contacts c LEFT JOIN candidates a ON a.jid=c.jid ORDER BY COALESCE(NULLIF(c.name,''),NULLIF(c.notify,''),c.jid)`).all();
       return sendJson(res, 200, rows);
     }
     if (req.method === 'GET' && url.pathname === '/media') {
@@ -621,8 +625,18 @@ const server = createServer(async (req, res) => {
       return sendJson(res, 200, { jid, candidate: true });
     }
     if (parts.length === 3 && parts[0] === 'contacts' && parts[2] === 'candidate' && req.method === 'DELETE') {
-      const result = db.prepare('UPDATE candidates SET enabled=0 WHERE jid=?').run(parts[1]);
+      const result = db.prepare('UPDATE candidates SET enabled=0,auto_reply_enabled=0 WHERE jid=?').run(parts[1]);
       return sendJson(res, 200, { jid: parts[1], candidate: false, changed: result.changes > 0 });
+    }
+    if (parts.length === 3 && parts[0] === 'contacts' && parts[2] === 'auto-reply' && req.method === 'POST') {
+      const candidate = db.prepare('SELECT enabled FROM candidates WHERE jid=?').get(parts[1]) as { enabled: number } | undefined;
+      if (!candidate || candidate.enabled !== 1) return sendJson(res, 403, { error: 'Select this private contact before enabling automatic replies.' });
+      db.prepare('UPDATE candidates SET auto_reply_enabled=1 WHERE jid=?').run(parts[1]);
+      return sendJson(res, 200, { jid: parts[1], autoReplyEnabled: true });
+    }
+    if (parts.length === 3 && parts[0] === 'contacts' && parts[2] === 'auto-reply' && req.method === 'DELETE') {
+      db.prepare('UPDATE candidates SET auto_reply_enabled=0 WHERE jid=?').run(parts[1]);
+      return sendJson(res, 200, { jid: parts[1], autoReplyEnabled: false });
     }
     if (parts.length === 2 && parts[0] === 'chats' && req.method === 'GET') {
       const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 100), 1), 500);
@@ -639,9 +653,9 @@ const server = createServer(async (req, res) => {
       const text = typeof data.text === 'string' ? data.text.trim() : '';
       if (!jid || !text || text.length > 4096) return sendJson(res, 400, { error: 'chatJid and text (1-4096 characters) are required.' });
       if (jid.endsWith('@g.us')) return sendJson(res, 403, { error: 'Group sending is disabled in this connector slice.' });
-      if (!liveReplyContactJid || jid !== liveReplyContactJid) return sendJson(res, 403, { error: 'Recipient is not the single explicitly configured live-reply contact.' });
-      const candidate = db.prepare('SELECT enabled FROM candidates WHERE jid=?').get(jid) as { enabled: number } | undefined;
-      if (!candidate || candidate.enabled !== 1) return sendJson(res, 403, { error: 'Recipient is not an enabled auto-reply candidate.' });
+      const candidate = db.prepare('SELECT enabled,auto_reply_enabled FROM candidates WHERE jid=?').get(jid) as { enabled: number; auto_reply_enabled: number } | undefined;
+      if (!candidate || candidate.enabled !== 1) return sendJson(res, 403, { error: 'Recipient is not an enabled contact candidate.' });
+      if (candidate.auto_reply_enabled !== 1) return sendJson(res, 403, { error: 'Automatic replies are not enabled for this contact.' });
       const pausedUntil = getManualPause(jid);
       if (pausedUntil !== null) return sendJson(res, 423, { error: 'Manual takeover is active for this contact.', pausedUntil: new Date(pausedUntil).toISOString() });
       // Recheck mutable gates immediately before the provider call. This narrows, but cannot
