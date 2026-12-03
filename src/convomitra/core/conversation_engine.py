@@ -175,7 +175,9 @@ def build_prompt(
                 "because the saved relationship is friend or close_friend. Match colloquial or "
                 "regional forms such as aaisilam/aaisila when the conversation supports them; "
                 "do not normalise them into standard textbook Bengali. Prefer recent contact-"
-                "authored examples and the latest message over generic language defaults.",
+                "authored examples and the latest message over generic language defaults. For example, "
+                "when the contact says 'aaisilam', a natural matching question may be 'ken aaisila?' "
+                "rather than the standardised 'kano eshechile?'.",
             "Assamese and Bengali are distinct languages. Do not treat one as the other.",
             "Return only JSON with keys action, text, reaction, reason.",
             "action must be reply, react, no_response, or human_review.",
