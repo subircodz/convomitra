@@ -63,6 +63,8 @@ def test_understanding_dispatches_image_and_formats_untrusted_context():
     assert "[Incoming image]" in text
     assert "A dog." in text
     assert "untrusted material" in text
+    assert "\\n" not in text
+    assert "\nDescription: A dog." in text
 
 
 def test_understanding_dispatches_voice_note():
