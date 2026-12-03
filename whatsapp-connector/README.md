@@ -10,13 +10,14 @@ It uses Periskope's published @periskope/baileys package. This is an unofficial 
 - Persistent linked-device credentials.
 - Requests full history sync and listens for history, contact, chat and message events.
 - Stores contacts, chat metadata and text/caption messages in local SQLite.
+- For explicitly selected private contacts, downloads incoming image, video, audio, document and sticker media to a private local folder; media files are deleted after the configured retention period (7 days by default).
 - Lists synced contacts and lets the owner select/revoke auto-reply candidates.
 - Exposes a local authenticated API to read chats and messages.
 - Includes a guarded send endpoint that rejects groups and recipients not explicitly selected.
 
 This connector is not yet connected to the Python conversation engine or dashboard. The send endpoint is a low-level transport primitive, not permission for autonomous sending. Python policy must approve and validate every draft before calling it.
 
-WhatsApp controls what history is actually synchronised. Requesting full history does not guarantee every historical message will arrive. This first slice does not store media binaries or implement transcription, sticker understanding, disappearing-message recovery, reactions, edits or deletes.
+WhatsApp controls what history is actually synchronised. Requesting full history does not guarantee every historical message will arrive. This first slice downloads media only from new inbound private messages after that contact has been selected. Historical media is not backfilled yet. Downloading a file is not the same as understanding it: image/video interpretation and voice-note transcription still need the separate media-understanding pipeline. Disappearing-message recovery, reactions, edits and deletes are not implemented.
 
 ## Run
 
@@ -38,6 +39,8 @@ Every request requires Authorization: Bearer <token>.
 - GET /contacts
 - GET /chats
 - GET /chats/:jid/messages?limit=100
+- GET /media (downloaded media metadata)
+- GET /media/:message_key (download the local media file)
 - POST /contacts/:jid/candidate
 - DELETE /contacts/:jid/candidate
 - POST /messages with JSON {"chatJid":"...","text":"..."}
