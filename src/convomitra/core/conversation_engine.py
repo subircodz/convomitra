@@ -72,7 +72,7 @@ def build_prompt(
         "profile_configured": profile_configured,
         "relationship": (
             profile.relationship.value
-            if profile_configured else "infer_from_same_contact_history"
+            if profile_configured else "unconfigured"
         ),
         "tone": profile.tone.value if profile_configured else "infer_from_owner_style_examples",
         "language_preference": profile.language.value,
@@ -112,11 +112,12 @@ def build_prompt(
             "owner-authored messages in the supplied history.",
             "Do not initiate a topic or send a follow-up. Respond only to the latest inbound "
             "message when appropriate.",
-            "Respect configured relationship and tone when a profile exists. If no profile "
-            "exists, infer the relationship and tone only from this contact history and "
-            "the owner-authored examples; use neutral respectful language if evidence is "
-            "weak. Humour and teasing may be used only when repeated owner-authored "
-            "examples to this same contact clearly demonstrate that style.",
+            "Never infer or assign a relationship label from conversation content. "
+            "Relationship may be used only when the owner explicitly configures it. If it "
+            "is unconfigured, use neutral, respectful, friendly language and do not assume "
+            "romantic interest, intimacy, commitment, or permission to flirt. "
+            "Humour and teasing may be used only when repeated owner-authored examples "
+            "to this same contact clearly demonstrate that style.",
             "Use respectful language for elders and professional language for managers.",
             "For sensitive, serious, ambiguous, or personally consequential topics, "
             "choose human_review.",
