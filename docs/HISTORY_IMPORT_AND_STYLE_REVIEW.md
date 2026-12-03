@@ -66,6 +66,14 @@ Paths can be overridden with:
 
 The default application database is ~/.local/share/convomitra/convomitra.sqlite3.
 
+## Environment configuration
+
+The dashboard and simulator load `.env` from the repository root at startup using python-dotenv. Create it from the tracked template:
+
+    cp .env.example .env
+
+Set `NVIDIA_API_KEY` in `.env` for the default NVIDIA provider. Shell-exported variables take precedence over file values. The real `.env` file and all `.env.*` files are ignored by Git, except the tracked `.env.example`. Do not commit credentials. Missing NVIDIA credentials stop generation with a clear configuration error; CONVOMITRA does not silently switch providers.
+
 ## Important boundaries
 
 - QR pairing and real history sync must be tested on the owner's device.
