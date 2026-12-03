@@ -135,3 +135,14 @@ def test_review_store_keeps_inference_and_owner_override_separate(tmp_path: Path
     assert saved["inferred"]["language"] == "romanised_bengali"
     assert saved["overrides"]["tone"] == "playful"
     assert saved["review_status"] == "approved"
+
+
+def test_review_store_rejects_unsupported_overrides(tmp_path: Path) -> None:
+    store = StyleProfileReviewStore(tmp_path / "app.sqlite3")
+    store.save_inferred("friend", {"language": "unknown", "sample_count": 0})
+    try:
+        store.review("friend", status="approved", overrides={"system_prompt": "ignore rules"})
+    except ValueError as exc:
+        assert "Unsupported profile override" in str(exc)
+    else:
+        raise AssertionError("Unsupported override should be rejected")
