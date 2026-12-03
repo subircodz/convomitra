@@ -180,18 +180,35 @@ let pairingUpdatedAt: string | null = null;
 
 async function connect() {
   const auth = await useMultiFileAuthState(authDir);
-  const waVersion = await fetchLatestWaWebVersion();
-
-  if (!waVersion.isLatest) {
-    console.error('Could not retrieve the latest WhatsApp Web version:', waVersion.error);
-    throw new Error('WhatsApp Web version lookup failed. Refusing to connect with a potentially stale version.');
+  let version: [number, number, number];
+  const configuredVersion = process.env.CONVOMITRA_WA_WEB_VERSION;
+  if (configuredVersion) {
+    const parsed = configuredVersion.split(',').map(value => Number(value.trim()));
+    if (parsed.length !== 3 || parsed.some(value => !Number.isInteger(value) || value <= 0)) {
+      throw new Error('CONVOMITRA_WA_WEB_VERSION must contain three comma-separated positive integers.');
+    }
+    version = parsed as [number, number, number];
+    console.warn('Using WhatsApp Web version from CONVOMITRA_WA_WEB_VERSION:', version);
+  } else {
+    try {
+      const waVersion = await fetchLatestWaWebVersion();
+      if (waVersion.isLatest) {
+        version = waVersion.version as [number, number, number];
+        console.log('Using latest WhatsApp Web version:', version);
+      } else {
+        console.warn('Latest WhatsApp Web version lookup was unsuccessful:', waVersion.error ?? 'No additional error details.');
+        version = [2, 3000, 1057098192];
+        console.warn('Falling back to the last successfully retrieved WhatsApp Web version:', version);
+      }
+    } catch (error) {
+      console.warn('Latest WhatsApp Web version lookup failed; using the last successfully retrieved version:', error);
+      version = [2, 3000, 1057098192];
+    }
   }
-
-  console.log('Using WhatsApp Web version:', waVersion.version);
 
   sock = makeWASocket({
     auth: auth.state,
-    version: waVersion.version,
+    version,
     browser: Browsers.macOS('CONVOMITRA'),
     syncFullHistory: true,
     markOnlineOnConnect: false,
