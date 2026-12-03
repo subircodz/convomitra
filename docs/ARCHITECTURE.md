@@ -242,3 +242,10 @@ The initial design uses profile aggregation and bounded example retrieval to con
 Evaluate on held-out owner-authored messages not used to build profiles. Measure voice similarity, contact-specific tone, language/script fidelity, relevance, conversational continuity, cross-contact leakage, attribution errors, and unsupported owner claims. A passing style score does not waive independent draft-safety and outbound checks.
 
 The full implementation requirements and staged sequence are in [docs/STYLE_LEARNING.md](STYLE_LEARNING.md). This subsystem is approved as product direction but is not implemented yet.
+
+
+### Automatic contact understanding (no manual profile administration)
+
+The runtime must not require the owner to create 100 contact profiles. On each eligible inbound message, use the sender's stable provider/contact identifier to retrieve bounded history for that exact conversation. Infer the relevant relationship cues, language/script, tone, humour level, and the owner's demonstrated style from owner-authored messages in that history. Combine those observations with the global owner style profile and pass a compact context to Nemotron. Cache or incrementally update derived contact observations automatically when useful, but treat them as system-generated, inspectable, and overridable rather than mandatory user-authored configuration.
+
+The message path is: inbound event -> sender identity and eligibility -> reply/no-reply decision -> same-contact history retrieval -> automatic context/style inference -> Nemotron draft -> independent safety/grounding and autonomy checks -> permitted dispatch or review. Unknown or ineligible senders are skipped. Sensitive, consequential, or ambiguous messages are held for review. Contact identity/permission is not inferred from style and style inference never grants send permission.
