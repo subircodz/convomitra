@@ -62,7 +62,10 @@ class OptInCloudMediaProcessor:
             if transcription_base_url else None
         )
         self.transcription_model = transcription_model
-        self.transcription_api_key = (transcription_api_key or os.environ.get("CONVOMITRA_TRANSCRIPTION_API_KEY", "")).strip()
+        configured_speech_key = transcription_api_key or os.environ.get(
+            "CONVOMITRA_TRANSCRIPTION_API_KEY", ""
+        )
+        self.transcription_api_key = configured_speech_key.strip()
         self.timeout_seconds = timeout_seconds
         self.max_media_bytes = max_media_bytes
         if enabled and not self.api_key:
@@ -140,7 +143,9 @@ class OptInCloudMediaProcessor:
         )
         return MediaUnderstanding("image", text)
 
-    def transcribe_audio(self, data: bytes, mime_type: str, *, language: str | None = None) -> MediaUnderstanding:
+    def transcribe_audio(
+        self, data: bytes, mime_type: str, *, language: str | None = None
+    ) -> MediaUnderstanding:
         self._require_cloud()
         if not self.transcription_endpoint:
             raise MediaProcessingError(
@@ -159,10 +164,16 @@ class OptInCloudMediaProcessor:
         chunks = []
         for name, value in fields:
             chunks.append(
-                f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n".encode()
+                (
+                    f"--{boundary}\r\nContent-Disposition: form-data; "
+                    f"name=\"{name}\"\r\n\r\n{value}\r\n"
+                ).encode()
             )
         chunks.append(
-            f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\n"
+            (
+                f"--{boundary}\r\nContent-Disposition: form-data; "
+                f"name=\"file\"; filename=\"{filename}\"\r\n"
+            )
             f"Content-Type: {mime_type}\r\n\r\n".encode() + data + b"\r\n"
         )
         chunks.append(f"--{boundary}--\r\n".encode())
@@ -186,12 +197,18 @@ class OptInCloudMediaProcessor:
         transcript = result.get("text") if isinstance(result, dict) else None
         if not isinstance(transcript, str) or not transcript.strip():
             raise MediaProcessingError("Speech service returned no transcript.")
-        return MediaUnderstanding("audio", "Voice note transcription.", transcript.strip(), language)
+        return MediaUnderstanding(
+            "audio", "Voice note transcription.", transcript.strip(), language
+        )
 
-    def describe_document(self, data: bytes, mime_type: str, *, max_pages: int = 8) -> MediaUnderstanding:
+    def describe_document(
+        self, data: bytes, mime_type: str, *, max_pages: int = 8
+    ) -> MediaUnderstanding:
         self._require_cloud()
         if mime_type != "application/pdf":
-            raise MediaProcessingError("Only PDF documents are supported by this initial processor.")
+            raise MediaProcessingError(
+                "Only PDF documents are supported by this initial processor."
+            )
         if not data or len(data) > self.max_media_bytes:
             raise MediaProcessingError("Document is empty or exceeds the configured size limit.")
         if not 1 <= max_pages <= 20:
@@ -207,7 +224,9 @@ class OptInCloudMediaProcessor:
                 )
                 extracted = result.stdout.decode("utf-8", errors="replace").strip()
             except (OSError, subprocess.SubprocessError) as exc:
-                raise MediaProcessingError("PDF text extraction failed; poppler-utils is required.") from exc
+                raise MediaProcessingError(
+                    "PDF text extraction failed; poppler-utils is required."
+                ) from exc
             if extracted:
                 return MediaUnderstanding("document", extracted[:24000])
             prefix = str(Path(directory) / "page")
@@ -218,7 +237,9 @@ class OptInCloudMediaProcessor:
                     check=True, capture_output=True, timeout=45,
                 )
             except (OSError, subprocess.SubprocessError) as exc:
-                raise MediaProcessingError("Scanned PDF rendering failed; poppler-utils is required.") from exc
+                raise MediaProcessingError(
+                    "Scanned PDF rendering failed; poppler-utils is required."
+                ) from exc
             pages = sorted(Path(directory).glob("page-*.png"))
             if not pages:
                 raise MediaProcessingError("No readable PDF text or page images were found.")
@@ -234,7 +255,9 @@ class OptInCloudMediaProcessor:
                 )
             return MediaUnderstanding("document", "\\n".join(descriptions), requires_review=True)
 
-    def describe_video(self, data: bytes, mime_type: str, *, max_frames: int = 6) -> MediaUnderstanding:
+    def describe_video(
+        self, data: bytes, mime_type: str, *, max_frames: int = 6
+    ) -> MediaUnderstanding:
         self._require_cloud()
         if mime_type != "video/mp4":
             raise MediaProcessingError("Only MP4 video is supported by this initial processor.")
@@ -263,12 +286,14 @@ class OptInCloudMediaProcessor:
             try:
                 subprocess.run(
                     ["ffmpeg", "-v", "error", "-i", str(source), "-vf",
-                     f"fps=1/3,scale='min(1024,iw)':-2", "-frames:v", str(max_frames),
+                     "fps=1/3,scale='min(1024,iw)':-2", "-frames:v", str(max_frames),
                      pattern],
                     check=True, capture_output=True, timeout=45,
                 )
             except (OSError, subprocess.SubprocessError) as exc:
-                raise MediaProcessingError("Video frame extraction failed; ffmpeg is required.") from exc
+                raise MediaProcessingError(
+                    "Video frame extraction failed; ffmpeg is required."
+                ) from exc
             frames = [path.read_bytes() for path in sorted(Path(directory).glob("frame-*.jpg"))]
             if not frames:
                 raise MediaProcessingError("No video frames could be extracted.")
