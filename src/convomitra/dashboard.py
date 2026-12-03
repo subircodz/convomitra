@@ -111,6 +111,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return self._json(200, profiles)
             if self.path == "/api/settings":
                 return self._json(200, connector_request("/settings"))
+            if self.path == "/api/automation":
+                return self._json(200, connector_request("/automation"))
             if self.path == "/api/health":
                 return self._json(200, connector_request("/health"))
             if self.path == "/api/pairing":
@@ -125,6 +127,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 data = self._body()
                 settings = connector_request("/settings", method="POST", payload=data)
                 return self._json(200, settings)
+            if self.path == "/api/automation/mode":
+                data = self._body()
+                result = connector_request("/automation/mode", method="POST", payload=data)
+                return self._json(200, result)
             if self.path == "/api/sync-history":
                 result = sync_selected_history(
                     connector_database=CONNECTOR_DB,
