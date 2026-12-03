@@ -21,8 +21,8 @@ from convomitra.core.conversation_engine import (
     DraftStatus,
 )
 from convomitra.core.conversation_history import ConversationHistoryStore
-from convomitra.llm.ollama import OllamaTextGenerator
 from convomitra.llm.protocol import TextGenerator
+from convomitra.llm.ollama import OllamaTextGenerator
 
 
 RELATIONSHIPS = {
