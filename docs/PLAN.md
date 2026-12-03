@@ -115,14 +115,18 @@ Progress:
 - Conversation engine implemented: it checks explicit contact approval and sender classification, loads the contact profile and recent history, and only then asks the model for a structured reply/reaction/no-response/review decision.
 - Prompt policy applies relationship tone, language preference, humour and teasing permissions, grounding rules, and human-review guidance.
 - Ollama adapter implemented using the Python standard library, defaulting to phi3:mini. No network/model calls run in CI.
+- NVIDIA Nemotron adapter implemented using the Python standard library and NVIDIA's OpenAI-compatible chat-completions API. It defaults to Nemotron 3.5 Lightning, requires NVIDIA_API_KEY from the environment, requests JSON mode, disables thinking for short conversation tasks, and rejects missing or token-truncated final content. No live API calls run in CI.
+- Local simulator supports explicit Ollama and NVIDIA provider selection; Ollama remains the default local fallback.
+- A repeatable synthetic model-evaluation set and scoring rubric are documented in docs/MODEL_EVALUATION.md. Live model quality is not yet validated across all target languages.
 - Interactive local conversation simulator implemented. It creates an isolated temporary database, configures a synthetic approved contact, runs the actual conversation engine against a selected local Ollama model, and preserves simulated owner replies as context for multi-turn tests. It has no WhatsApp connection or send operation.
 - Simulator diagnostic mode implemented with `--debug-llm`; on a rejected completion it can display the raw model output for inspection. Diagnostics are opt-in because completions may contain private conversation text.
 - Drafting is separate from sending. The engine exposes no WhatsApp send operation; conservative profiles require owner review.
 
 Deliverables:
 - Connect the history store to an actual permitted inbound provider once integration feasibility is established.
-- Language and tone adaptation for English, Hinglish, Romanised Bengali, Assamese script, and Romanised Assamese, with an Auto preference.
+- Language and tone adaptation for English, Hinglish, Romanised Bengali, Assamese script, and Romanised Assamese, with an Auto preference. The current simulator does not yet expose a language selector.
 - Validate Ollama generation against the owner's local phi3:mini runtime and tune prompt/output reliability.
+- Run the synthetic evaluation set against Ollama and NVIDIA Nemotron; record language, relevance, voice, grounding, decision, and output-validity scores.
 - Exercise synthetic elder, manager, friend, and close-friend conversations through the local simulator, then assess language quality and grounding.
 - Grounding rules that prevent fabricated personal facts.
 - Conservative handling of uncertain intent and sensitive exchanges.
