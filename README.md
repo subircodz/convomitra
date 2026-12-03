@@ -104,19 +104,22 @@ These observations are not relationship labels. The owner must confirm relations
 
 Message generation and message delivery are separate operations.
 
-The connector's live-reply path is deliberately restricted. In the current implementation, outbound delivery requires all of the following:
+Outbound delivery uses two separate permissions: a global master switch and an explicit per-contact switch. Reviewing a communication profile does not enable sending.
 
-- `CONVOMITRA_ENABLE_OUTBOUND_DISPATCH=true`.
-- `CONVOMITRA_LIVE_REPLY_CONTACT_JID` set to one exact WhatsApp contact JID.
-- The connector operating mode set to `automatic`.
-- The recipient to be that exact configured JID and an enabled candidate.
-- The configured active reply window to be open.
-- No active manual-takeover pause for that contact.
-- A connected WhatsApp session and successful final authorization checks.
+For a contact to receive an automatic reply, all of the following must be true:
 
-The configured recipient restriction is not a general allowlist for automatic sending. It is a single-contact gate. Group and broadcast sending is blocked in this connector slice.
+- `CONVOMITRA_ENABLE_OUTBOUND_DISPATCH=true` in the connector environment.
+- The contact is selected as a private-contact candidate.
+- The contact's profile has been reviewed and approved.
+- **Enable automatic replies for this contact** is switched on in that contact's reviewed profile card.
+- The connector operating mode is `automatic`.
+- The configured active reply window is open.
+- No active manual-takeover pause exists for that contact.
+- The WhatsApp session is connected and the connector's final authorization checks pass.
 
-**Outbound dispatch is disabled by default.** Setting the dashboard to Automatic does not, by itself, enable message delivery. The connector's health endpoint reports the effective `outboundDispatchEnabled` state. If it reports `false`, the connector will keep generated replies as drafts.
+Disabling the per-contact switch blocks delivery for that contact. Removing a contact from the candidate list also disables its per-contact switch. Revoking profile approval disables automatic replies. Group and broadcast sending remains blocked.
+
+**Outbound dispatch is disabled by default.** Setting the dashboard to Automatic or enabling an individual contact switch does not override the global environment switch. The connector's health endpoint reports the effective `outboundDispatchEnabled` state. If it reports `false`, generated replies remain drafts.
 
 Do not enable outbound delivery until the recipient restriction, active hours, contact approval, manual takeover behavior, and risks of unofficial WhatsApp automation are understood. Use a secondary/test account for experiments.
 
@@ -285,7 +288,7 @@ The following variables are read by the current connector or dashboard where app
 | `CONVOMITRA_OLLAMA_MODEL` | Local model identifier | `phi3:mini` |
 | `CONVOMITRA_OLLAMA_URL` | Local Ollama endpoint | `http://127.0.0.1:11434` |
 | `CONVOMITRA_ENABLE_OUTBOUND_DISPATCH` | Master outbound dispatch switch | Disabled unless exactly `true` |
-| `CONVOMITRA_LIVE_REPLY_CONTACT_JID` | One exact permitted live-reply recipient | Empty means outbound dispatch stays disabled |
+| Per-contact automatic-reply switch | Separate permission shown on each approved profile card | Off by default; requires a selected candidate and approved profile |
 | `CONVOMITRA_TIMEZONE` | Connector schedule timezone | `Asia/Kolkata` |
 | `CONVOMITRA_ACTIVE_START` | Start of active reply window | `02:30` |
 | `CONVOMITRA_ACTIVE_END` | End of active reply window | `07:30` |
