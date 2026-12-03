@@ -6,7 +6,7 @@ on:
       - "whatsapp-connector/**"
       - ".github/workflows/whatsapp-connector.yml"
   push:
-    branches: [main]
+    branches: [main, feature/qr-linked-device-connector]
     paths:
       - "whatsapp-connector/**"
       - ".github/workflows/whatsapp-connector.yml"
@@ -22,7 +22,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: whatsapp-connector/package-lock.json
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
