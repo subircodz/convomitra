@@ -176,13 +176,20 @@ You can test the real conversation engine without another person messaging you a
 
    The default model is `phi3:mini`. If it is not installed, run `ollama pull phi3:mini`.
 
-3. Start the local simulator:
+3. Add the contacts you want to test as candidates. Use stable provider contact IDs; repeat the flag for multiple contacts:
 
    ```bash
-   python -m convomitra.simulator
+   python -m convomitra.simulator --add-candidate friend-1 --add-candidate friend-2
+   python -m convomitra.simulator --list-candidates
    ```
 
-4. Choose an already-added candidate with `--contact-id` and type messages at the prompt. No manual contact profile is required. Type `/exit` to stop.
+4. Import a WhatsApp text export for one candidate using the explicit author mapping below, or start with a fresh conversation:
+
+   ```bash
+   python -m convomitra.simulator --contact-id friend-1
+   ```
+
+   No manual relationship or tone profile is required. The model receives the relevant same-contact history and safe owner-authored style examples. Type `/exit` to stop.
 
 Historical WhatsApp text exports can be imported for one candidate contact after you explicitly map the two author labels. Preview first, then repeat without `--dry-run` to confirm the import:
 
@@ -213,7 +220,7 @@ export NVIDIA_API_KEY="$(python -c 'import json,pathlib; print(json.loads((pathl
 python -m convomitra.simulator --provider nvidia
 ```
 
-The example above reads the existing OpenCode NVIDIA credential into the current shell environment without printing it. It assumes the OpenCode credential file exists at the standard Linux path. Alternatively, set `NVIDIA_API_KEY` through your own secret manager. Never paste the key into source code, chat, or Git. NVIDIA receives the synthetic conversation text typed into the simulator.
+The example above reads the existing OpenCode NVIDIA credential into the current shell environment without printing it. It assumes the OpenCode credential file exists at the standard Linux path. Alternatively, set `NVIDIA_API_KEY` through your own secret manager. Never paste the key into source code, chat, or Git. NVIDIA receives the bounded conversation history and style examples supplied to the simulator, which may include imported personal chat text.
 
 The NVIDIA adapter uses the OpenAI-compatible chat-completions endpoint, requests JSON mode, and disables Nemotron thinking for short structured conversation decisions. Empty final content and token-truncated responses are rejected. Ollama remains the default local provider and fallback.
 
