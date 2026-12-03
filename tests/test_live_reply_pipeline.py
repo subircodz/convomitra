@@ -46,7 +46,10 @@ def test_live_inbound_uses_approved_review_profile_and_contact_owner_style(
             "auto_reply_enabled": True,
         }],
     )
-    monkeypatch.setattr(dashboard, "sync_selected_history", lambda **kwargs: None)
+    sync_arguments = {}
+    monkeypatch.setattr(
+        dashboard, "sync_selected_history", lambda **kwargs: sync_arguments.update(kwargs)
+    )
     monkeypatch.setattr(
         dashboard, "build_live_text_generator", lambda: FakeGenerator()
     )
@@ -91,6 +94,7 @@ def test_live_inbound_uses_approved_review_profile_and_contact_owner_style(
     assert result["text"] == "Tumi bolo, ki khobor?"
     assert result["sent"] is False
     assert result["autoReplyEnabled"] is True
+    assert sync_arguments["before_timestamp"] == 1796299200
     saved_profile = ContactProfileStore(database).get(contact_id)
     assert saved_profile is not None
     assert saved_profile.relationship.value == "close_friend"
