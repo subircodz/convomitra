@@ -106,6 +106,7 @@ def test_inferred_profile_uses_only_owner_messages() -> None:
     profile = infer_style_profile(messages)
     assert profile["sample_count"] == 2
     assert profile["language"] == "romanised_bengali"
+    assert profile["code_switching"] == "likely"
     assert profile["tone"] == "playful"
     assert profile["humour"] == "repeated_examples"
     assert profile["relationship"] == "not_inferred"
