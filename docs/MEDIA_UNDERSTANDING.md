@@ -13,7 +13,7 @@ The owner can use the local connector and store media without uploading it. Medi
 - Voice notes: multipart transcription through a separately configured Nemotron Transcribe or compatible speech endpoint. WhatsApp Ogg Opus is supported by Nemotron Transcribe; other formats may need local conversion.
 - MP4 video: local ffmpeg frame sampling plus extraction of an audio track to mono 16 kHz WAV, followed by optional speech transcription. The result is marked for human review because sparse frames are not complete video understanding.
 - PDF documents: local `pdftotext` extraction; scanned PDFs fall back to rendering up to four pages and visual analysis.
-- Bounded upload sizes, page counts, frame counts and request timeouts.
+- Bounded upload sizes, page counts, frame counts and request timeouts. The local connector also enforces a 20 MiB default media-download ceiling.
 - No remote URL fetching and no arbitrary filesystem-path processing.
 
 The vision model accepts text, image and video input but not audio. Audio is a separate transcription stage. NVIDIA's Nemotron Transcribe is a separately deployed Speech NIM service; it is not automatically available merely because the owner has a key for the hosted Nemotron chat-completions endpoint. See:
