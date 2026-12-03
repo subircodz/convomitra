@@ -69,7 +69,8 @@ def test_sync_imports_only_enabled_private_candidates_and_is_idempotent(tmp_path
     assert result.owner_messages == 1
     assert result.inbound_messages == 2
     assert result.skipped_messages == 0
-    assert ApprovedContactStore(app).is_approved("friend@s.whatsapp.net")
+    # Selecting a candidate and importing history must not approve auto-replies.
+    assert not ApprovedContactStore(app).is_approved("friend@s.whatsapp.net")
     assert not ApprovedContactStore(app).is_approved("other@s.whatsapp.net")
     history = ConversationHistoryStore(app)
     rows = history.get_recent(
@@ -87,6 +88,17 @@ def test_sync_imports_only_enabled_private_candidates_and_is_idempotent(tmp_path
     )
     assert again.imported_messages == 0
     assert again.duplicate_messages == 3
+    assert not ApprovedContactStore(app).is_approved("friend@s.whatsapp.net")
+
+    # Explicit owner review is required, and a later history sync must preserve it.
+    reviews = StyleProfileReviewStore(app)
+    reviews.review("friend@s.whatsapp.net", status="approved")
+    sync_selected_history(
+        connector_database=connector,
+        application_database=app,
+    )
+    assert ApprovedContactStore(app).is_approved("friend@s.whatsapp.net")
+    assert reviews.is_reviewed("friend@s.whatsapp.net")
 
 
 def test_inferred_profile_uses_only_owner_messages() -> None:
@@ -150,6 +162,11 @@ def test_review_store_keeps_inference_and_owner_override_separate(tmp_path: Path
     assert saved["inferred"]["language"] == "romanised_bengali"
     assert saved["overrides"]["tone"] == "playful"
     assert saved["review_status"] == "approved"
+    store.save_inferred("friend", {"language": "hinglish", "sample_count": 4})
+    refreshed = store.list_reviews()[0]
+    assert refreshed["inferred"]["language"] == "hinglish"
+    assert refreshed["overrides"]["tone"] == "playful"
+    assert refreshed["review_status"] == "approved"
 
 
 def test_review_store_rejects_unsupported_overrides(tmp_path: Path) -> None:
