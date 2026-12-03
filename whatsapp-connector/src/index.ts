@@ -362,7 +362,10 @@ async function requestLiveDraft(message: WAMessage) {
       return;
     }
     if (result.status === 'ready' && result.action === 'reply' && typeof result.text === 'string') {
-      console.log('CONVOMITRA draft for approved contact ' + contactJid + ': ' + result.text);
+      console.log(
+        'CONVOMITRA draft for inbound ' + remoteJid + ':' + messageId +
+        ' [' + textBody.trim() + '] from ' + contactJid + ': ' + result.text
+      );
       if (outboundDispatchEnabled && result.autoReplyEnabled === true) {
         const delivery = await fetch('http://' + host + ':' + port + '/messages', {
           method: 'POST',
@@ -384,6 +387,38 @@ async function requestLiveDraft(message: WAMessage) {
   } catch (error) {
     console.error('Live draft pipeline unavailable; no message was sent:', error);
   }
+}
+
+const pendingLiveDrafts = new Map<string, {
+  message: WAMessage;
+  timer: ReturnType<typeof setTimeout>;
+}>();
+const liveDraftQueues = new Map<string, Promise<void>>();
+const liveDraftDebounceMs = 1800;
+
+function scheduleLiveDraft(message: WAMessage) {
+  const remoteJid = message.key.remoteJid;
+  if (
+    !remoteJid || !message.key.id || message.key.fromMe ||
+    remoteJid.endsWith('@g.us') || remoteJid.endsWith('@broadcast')
+  ) return;
+  const mapping = (remoteJid.endsWith('@lid') || remoteJid.endsWith('@hosted.lid'))
+    ? db.prepare('SELECT pn FROM lid_pn_mappings WHERE lid=?').get(remoteJid) as { pn: string } | undefined
+    : undefined;
+  const contactJid = mapping?.pn ?? remoteJid;
+  const previous = pendingLiveDrafts.get(contactJid);
+  if (previous) clearTimeout(previous.timer);
+
+  const timer = setTimeout(() => {
+    pendingLiveDrafts.delete(contactJid);
+    const prior = liveDraftQueues.get(contactJid) ?? Promise.resolve();
+    const next = prior.catch(() => undefined).then(() => requestLiveDraft(message));
+    liveDraftQueues.set(contactJid, next);
+    void next.finally(() => {
+      if (liveDraftQueues.get(contactJid) === next) liveDraftQueues.delete(contactJid);
+    });
+  }, liveDraftDebounceMs);
+  pendingLiveDrafts.set(contactJid, { message, timer });
 }
 
 async function connect() {
@@ -505,7 +540,7 @@ async function connect() {
       for (const message of event.messages) {
         evaluateGroupMessage(message);
         void downloadIncomingMedia(message);
-        void requestLiveDraft(message);
+        scheduleLiveDraft(message);
       }
     }
   });
