@@ -279,7 +279,7 @@ def sync_selected_history(
             rows = []
             for chat_row in chat_jids:
                 rows.extend(source.execute("""
-                    SELECT message_key, sender_jid, from_me, timestamp, text
+                    SELECT rowid AS source_order, message_key, sender_jid, from_me, timestamp, text
                     FROM messages
                     WHERE chat_jid=?
                       AND (? IS NULL OR message_key<>?)
@@ -289,7 +289,7 @@ def sync_selected_history(
                     str(chat_row["jid"]), exclude_message_key, exclude_message_key,
                     before_timestamp, before_timestamp,
                 )).fetchall())
-            rows.sort(key=lambda row: (int(row["timestamp"]), str(row["message_key"])))
+            rows.sort(key=lambda row: (int(row["timestamp"]), int(row["source_order"])))
             for row in rows:
                 text_value = str(row["text"] or "").strip()
                 if not text_value:
