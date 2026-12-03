@@ -1,5 +1,4 @@
 """Local-only CONVOMITRA dashboard for linked-device history and profile review."""
-# ruff: noqa: I001  # Environment bootstrap import must precede application imports.
 from __future__ import annotations
 
 import json
@@ -29,7 +28,6 @@ from convomitra.core.conversation_history import ConversationHistoryStore
 from convomitra.core.history_learning import StyleProfileReviewStore, sync_selected_history
 from convomitra.llm.nvidia import DEFAULT_NVIDIA_MODEL, NvidiaNemotronTextGenerator
 from convomitra.llm.ollama import OllamaTextGenerator
-
 
 load_project_environment()
 
