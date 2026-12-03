@@ -147,8 +147,8 @@ This project is in active core development. Deterministic policy, persistence, o
 | WhatsApp integration | Under investigation |
 | Group monitoring end to end | Planned; deterministic matching and schedule primitives implemented |
 | Configurable schedule | Schedule evaluation implemented; persistent owner configuration and provider integration remain outstanding |
-| Approved-contact policy | Implemented in the provider-independent core |
-| Profile-aware conversation drafting | Implemented with SQLite history, relationship-specific prompts, conservative action parsing, Ollama adapter, and experimental NVIDIA Nemotron adapter; not connected to WhatsApp |
+| Candidate contact allowlist | Implemented in the provider-independent core and exposed in the simulator CLI; only explicitly added candidates are eligible |
+| Conversation drafting and contact-style evidence | Implemented with SQLite history, relationship-aware prompts, bounded owner-authored examples from the same contact, Ollama adapter, and experimental NVIDIA Nemotron adapter; not connected to WhatsApp |
 | Contact communication profiles and bounded context models | Implemented and tested; history persistence and model prompt integration now implemented |
 | Language generation and automatic language detection | Ollama and NVIDIA adapters plus simulator implemented; language quality, automatic detection, and code-switching validation pending. Repeatable synthetic evaluation protocol documented |
 | Dashboard | Design direction documented, implementation not started |
@@ -184,7 +184,15 @@ You can test the real conversation engine without another person messaging you a
 
 4. Choose a synthetic contact profile and type messages at the prompt. Type `/exit` to stop.
 
-The simulator uses a temporary SQLite database and a synthetic, explicitly approved contact. It does not automatically add generated drafts to history: after a reply, you must confirm that you actually sent it before the simulator records it as an owner message. It asks whether you actually sent each proposed reply and adds it to simulated owner history only after you explicitly confirm. Unconfirmed drafts are never treated as facts or sent messages. It prints proposed replies, reactions, no-response decisions, and review requirements. **It never connects to WhatsApp and has no message-send capability.** The temporary conversation is discarded when the simulator exits.
+The simulator uses a persistent SQLite database at `~/.local/share/convomitra/simulator.sqlite3` by default. You can add candidate contact IDs, list them, and revoke them without creating manual communication profiles. For example:
+
+   ```bash
+   python -m convomitra.simulator --add-candidate friend-1 --add-candidate friend-2
+   python -m convomitra.simulator --list-candidates
+   python -m convomitra.simulator --contact-id friend-1
+   ```
+
+   Use `--database PATH` to choose another local database. The selected contact must already be on the candidate list. The simulator retains that contact's history across runs. It does not automatically add generated drafts to history: after a reply, you must confirm that you actually sent it before the simulator records it as an owner-authored message. Unconfirmed drafts are never treated as facts or style examples. Before each generation, the engine supplies a bounded set of safe owner-authored examples from that exact contact as style evidence; incoming messages are context only. **It never connects to WhatsApp and has no message-send capability.**
 
 You can select another Ollama model with `--model MODEL_NAME`, change the local endpoint with `--base-url URL`, or adjust the request timeout with `--timeout SECONDS`.
 
