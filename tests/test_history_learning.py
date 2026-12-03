@@ -1,0 +1,136 @@
+from __future__ import annotations
+
+import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
+
+from convomitra.core.contacts import ApprovedContactStore
+from convomitra.core.conversation_history import ConversationHistoryStore
+from convomitra.core.history_learning import (
+    StyleProfileReviewStore,
+    infer_style_profile,
+    sync_selected_history,
+)
+from convomitra.core.communication import ConversationMessage
+
+
+def make_connector_db(path: Path) -> None:
+    with sqlite3.connect(path) as db:
+        db.executescript("""
+            CREATE TABLE contacts (
+                jid TEXT PRIMARY KEY, name TEXT, notify TEXT, verified_name TEXT, updated_at TEXT
+            );
+            CREATE TABLE chats (
+                jid TEXT PRIMARY KEY, name TEXT, is_group INTEGER, last_message_at INTEGER, updated_at TEXT
+            );
+            CREATE TABLE messages (
+                message_key TEXT PRIMARY KEY, chat_jid TEXT, sender_jid TEXT,
+                from_me INTEGER, timestamp INTEGER, message_type TEXT, text TEXT, source TEXT
+            );
+            CREATE TABLE candidates (jid TEXT PRIMARY KEY, enabled INTEGER, selected_at TEXT);
+        """)
+        db.executemany(
+            "INSERT INTO contacts VALUES (?, ?, '', '', 'now')",
+            [("friend@s.whatsapp.net", "Friend"), ("other@s.whatsapp.net", "Other"), ("group@g.us", "Group")],
+        )
+        db.executemany(
+            "INSERT INTO chats VALUES (?, '', ?, 1700000000, 'now')",
+            [("friend@s.whatsapp.net", 0), ("other@s.whatsapp.net", 0), ("group@g.us", 1)],
+        )
+        db.executemany(
+            "INSERT INTO candidates VALUES (?, 1, 'now')",
+            [("friend@s.whatsapp.net",), ("group@g.us",)],
+        )
+        db.executemany(
+            "INSERT INTO messages VALUES (?, ?, ?, ?, ?, 'text', ?, 'history')",
+            [
+                ("f1", "friend@s.whatsapp.net", "friend@s.whatsapp.net", 0, 1700000000, "ki korcho?"),
+                ("f2", "friend@s.whatsapp.net", "owner", 1, 1700000060, "office a niki na, ki korcho? 😜"),
+                ("f3", "friend@s.whatsapp.net", "friend@s.whatsapp.net", 0, 1700000120, "haha"),
+                ("o1", "other@s.whatsapp.net", "owner", 1, 1700000000, "this must not be imported"),
+                ("g1", "group@g.us", "owner", 1, 1700000000, "group message"),
+            ],
+        )
+
+
+def test_sync_imports_only_enabled_private_candidates_and_is_idempotent(tmp_path: Path) -> None:
+    connector = tmp_path / "whatsapp.sqlite3"
+    app = tmp_path / "app.sqlite3"
+    make_connector_db(connector)
+
+    result = sync_selected_history(
+        connector_database=connector,
+        application_database=app,
+    )
+
+    assert result.selected_contacts == 1
+    assert result.imported_messages == 3
+    assert result.owner_messages == 1
+    assert result.inbound_messages == 2
+    assert result.skipped_messages == 0
+    assert ApprovedContactStore(app).is_approved("friend@s.whatsapp.net")
+    assert not ApprovedContactStore(app).is_approved("other@s.whatsapp.net")
+    history = ConversationHistoryStore(app)
+    rows = history.get_recent(
+        provider="whatsapp-linked-device",
+        contact_id="friend@s.whatsapp.net",
+        limit=10,
+    )
+    assert [row.message_id for row in rows] == ["f1", "f2", "f3"]
+    assert rows[1].is_from_owner is True
+    assert rows[1].sender_id == "owner"
+
+    again = sync_selected_history(
+        connector_database=connector,
+        application_database=app,
+    )
+    assert again.imported_messages == 0
+    assert again.duplicate_messages == 3
+
+
+def test_inferred_profile_uses_only_owner_messages() -> None:
+    messages = (
+        ConversationMessage(
+            "inbound", "friend", "Please reply formally in English.",
+            datetime(2026, 1, 1, tzinfo=UTC), False,
+        ),
+        ConversationMessage(
+            "owner1", "owner", "ki korcho? haha 😜",
+            datetime(2026, 1, 2, tzinfo=UTC), True,
+        ),
+        ConversationMessage(
+            "owner2", "owner", "bhalo achho? hehe",
+            datetime(2026, 1, 3, tzinfo=UTC), True,
+        ),
+    )
+    profile = infer_style_profile(messages)
+    assert profile["sample_count"] == 2
+    assert profile["language"] == "romanised_bengali"
+    assert profile["tone"] == "playful"
+    assert profile["humour"] == "repeated_examples"
+    assert profile["relationship"] == "not_inferred"
+    assert all("Please reply formally" not in sample for sample in profile["examples"])
+
+
+def test_sensitive_owner_messages_are_not_used_as_style_examples() -> None:
+    message = ConversationMessage(
+        "sensitive", "owner", "My bank account number is 1234567890",
+        datetime(2026, 1, 1, tzinfo=UTC), True,
+    )
+    profile = infer_style_profile((message,))
+    assert profile["evidence_level"] == "none"
+    assert profile["sample_count"] == 0
+
+
+def test_review_store_keeps_inference_and_owner_override_separate(tmp_path: Path) -> None:
+    store = StyleProfileReviewStore(tmp_path / "app.sqlite3")
+    store.save_inferred("friend", {"language": "romanised_bengali", "sample_count": 3})
+    store.review(
+        "friend",
+        status="approved",
+        overrides={"tone": "playful", "relationship": "close_friend"},
+    )
+    saved = store.list_reviews()[0]
+    assert saved["inferred"]["language"] == "romanised_bengali"
+    assert saved["overrides"]["tone"] == "playful"
+    assert saved["review_status"] == "approved"
