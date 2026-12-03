@@ -219,6 +219,7 @@ class StyleProfileReviewStore:
 
 def sync_selected_history(
     *, connector_database: str | Path, application_database: str | Path,
+    exclude_message_key: str | None = None,
 ) -> SyncResult:
     """Import text history for enabled private-contact candidates only."""
     connector_path = Path(connector_database).resolve()
@@ -272,9 +273,9 @@ def sync_selected_history(
                 rows.extend(source.execute("""
                     SELECT message_key, sender_jid, from_me, timestamp, text
                     FROM messages
-                    WHERE chat_jid=?
+                    WHERE chat_jid=? AND (? IS NULL OR message_key<>?)
                     ORDER BY timestamp ASC, message_key ASC
-                """, (str(chat_row["jid"]),)).fetchall())
+                """, (str(chat_row["jid"]), exclude_message_key, exclude_message_key)).fetchall())
             rows.sort(key=lambda row: (int(row["timestamp"]), str(row["message_key"])))
             for row in rows:
                 text_value = str(row["text"] or "").strip()
