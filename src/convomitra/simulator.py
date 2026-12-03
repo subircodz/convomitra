@@ -26,7 +26,6 @@ from convomitra.llm.nvidia import (
     NvidiaNemotronTextGenerator,
 )
 from convomitra.llm.ollama import OllamaTextGenerator
-from convomitra.llm.protocol import TextGenerator
 
 
 RELATIONSHIPS = {
@@ -41,7 +40,7 @@ RELATIONSHIPS = {
 class DiagnosticTextGenerator:
     """Retain the last completion so opt-in simulator diagnostics can show it."""
 
-    def __init__(self, generator: TextGenerator) -> None:
+    def __init__(self, generator) -> None:
         self.generator = generator
         self.last_response: str | None = None
 
@@ -56,7 +55,7 @@ def build_simulation_engine(
     database_path: str | Path,
     *,
     relationship: Relationship,
-    generator: TextGenerator,
+    generator,
 ) -> ConversationEngine:
     """Build an isolated engine with one explicitly approved synthetic contact."""
     contact_id = "local-simulator-contact"
@@ -163,7 +162,9 @@ def main() -> None:
     parser.add_argument(
         "--model",
         default=None,
-        help="Model ID/name. Defaults to phi3:mini for Ollama or Nemotron 3.5 Lightning for NVIDIA.",
+        help=(\n            "Model ID/name. Defaults to phi3:mini for Ollama or "
+            "Nemotron 3.5 Lightning for NVIDIA."
+        ),
     )
     parser.add_argument(
         "--base-url",
