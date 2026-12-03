@@ -137,6 +137,8 @@ def build_prompt(
             "owner-authored messages in the supplied history.",
             "Do not initiate a topic or send a follow-up. Respond only to the latest inbound "
             "message when appropriate.",
+            "Relationship may be used only when the owner explicitly configures it. "
+                "When profile_configured is false, do not infer a relationship from defaults.",
             "Treat the saved relationship and tone as a starting point, not an unchangeable "
             "truth. Reassess the current relationship context from the chronological history "
             "on every message. Give more weight to newer, explicit evidence than to an old "
