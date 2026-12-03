@@ -227,8 +227,9 @@ class StyleProfileReviewStore:
 def sync_selected_history(
     *, connector_database: str | Path, application_database: str | Path,
     exclude_message_key: str | None = None,
+    before_timestamp: int | None = None,
 ) -> SyncResult:
-    """Import text history for enabled private-contact candidates only."""
+    """Import selected history, optionally stopping at the triggering event time."""
     connector_path = Path(connector_database).resolve()
     if not connector_path.is_file():
         raise FileNotFoundError(f"Connector database not found: {connector_path}")
@@ -280,9 +281,14 @@ def sync_selected_history(
                 rows.extend(source.execute("""
                     SELECT message_key, sender_jid, from_me, timestamp, text
                     FROM messages
-                    WHERE chat_jid=? AND (? IS NULL OR message_key<>?)
-                    ORDER BY timestamp ASC, message_key ASC
-                """, (str(chat_row["jid"]), exclude_message_key, exclude_message_key)).fetchall())
+                    WHERE chat_jid=?
+                      AND (? IS NULL OR message_key<>?)
+                      AND (? IS NULL OR timestamp <= ?)
+                    ORDER BY timestamp ASC, rowid ASC
+                """, (
+                    str(chat_row["jid"]), exclude_message_key, exclude_message_key,
+                    before_timestamp, before_timestamp,
+                )).fetchall())
             rows.sort(key=lambda row: (int(row["timestamp"]), str(row["message_key"])))
             for row in rows:
                 text_value = str(row["text"] or "").strip()
@@ -310,7 +316,11 @@ def sync_selected_history(
                 else:
                     duplicates += 1
             owner_messages = history.get_recent_owner_messages(
-                provider=_PROVIDER, contact_id=contact_id, limit=None
+                provider=_PROVIDER, contact_id=contact_id, limit=None,
+                at_or_before=(
+                    datetime.fromtimestamp(before_timestamp, tz=UTC)
+                    if before_timestamp is not None else None
+                ),
             )
             reviews.save_inferred(contact_id, infer_style_profile(owner_messages))
             # Candidate selection and history import do not constitute profile approval.
