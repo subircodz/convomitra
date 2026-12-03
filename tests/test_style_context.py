@@ -51,3 +51,26 @@ def test_style_evidence_without_owner_messages_is_explicitly_empty() -> None:
 
     assert evidence["evidence_level"] == "none"
     assert evidence["owner_message_examples"] == []
+
+def test_prompt_context_can_include_only_this_contact_owner_style_examples() -> None:
+    from convomitra.core.communication import (
+        ContactCommunicationProfile,
+        build_conversation_context,
+    )
+    from convomitra.core.conversation_engine import build_prompt
+
+    history = (
+        message("1", "friend-1", "ki korchis?", False),
+        message("2", "owner", "arey kichu na re 😄", True),
+        message("3", "friend-1", "office a niki?", False),
+    )
+    context = build_conversation_context(
+        contact_id="friend-1",
+        history=history,
+        profile=ContactCommunicationProfile(contact_id="friend-1"),
+    )
+
+    prompt = build_prompt(context)
+
+    assert '"owner_message_examples": ["arey kichu na re 😄"]' in prompt
+    assert '"evidence_level": "contact_history"' in prompt
