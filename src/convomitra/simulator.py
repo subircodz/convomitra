@@ -21,8 +21,12 @@ from convomitra.core.conversation_engine import (
     DraftStatus,
 )
 from convomitra.core.conversation_history import ConversationHistoryStore
-from convomitra.llm.protocol import TextGenerator
+from convomitra.llm.nvidia import (
+    DEFAULT_NVIDIA_MODEL,
+    NvidiaNemotronTextGenerator,
+)
 from convomitra.llm.ollama import OllamaTextGenerator
+from convomitra.llm.protocol import TextGenerator
 
 
 RELATIONSHIPS = {
@@ -130,7 +134,6 @@ def run_chat(
         if draft.reason:
             print(f"Reason: {draft.reason}")
 
-        # Preserve the simulated owner's reply as context for the next turn.
         if draft.action is DraftAction.REPLY and draft.text:
             owner_message = ConversationMessage(
                 message_id=f"sim-owner-{turn}",
@@ -151,14 +154,25 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Test CONVOMITRA's conversation engine locally without WhatsApp."
     )
-    parser.add_argument("--model", default="phi3:mini", help="Ollama model (default: phi3:mini)")
     parser.add_argument(
-        "--base-url",
-        default="http://127.0.0.1:11434",
-        help="Ollama base URL (default: local Ollama)",
+        "--provider",
+        choices=("ollama", "nvidia"),
+        default="ollama",
+        help="Model provider (default: ollama).",
     )
     parser.add_argument(
-        "--timeout", type=float, default=90.0, help="Ollama timeout in seconds"
+        "--model",
+        default=None,
+        help="Model ID/name. Defaults to phi3:mini for Ollama or Nemotron 3.5 Lightning for NVIDIA.",
+    )
+    parser.add_argument(
+        "--base-url",
+        default=None,
+        help="Optional provider API base URL.",
+    )
+    parser.add_argument(
+        "--timeout", type=float, default=None,
+        help="Request timeout in seconds (default: 90 Ollama, 120 NVIDIA).",
     )
     parser.add_argument(
         "--debug-llm",
@@ -174,21 +188,32 @@ def main() -> None:
     if choice not in RELATIONSHIPS:
         parser.error("Choose a profile from 1 to 5.")
     label, relationship = RELATIONSHIPS[choice]
-    diagnostic_generator = DiagnosticTextGenerator(
-        OllamaTextGenerator(
-            model=args.model,
-            base_url=args.base_url,
-            timeout_seconds=args.timeout,
-        )
-    )
 
+    if args.provider == "nvidia":
+        model = args.model or DEFAULT_NVIDIA_MODEL
+        generator: TextGenerator = NvidiaNemotronTextGenerator(
+            model=model,
+            base_url=args.base_url or "https://integrate.api.nvidia.com/v1",
+            timeout_seconds=args.timeout or 120.0,
+            enable_thinking=False,
+        )
+        print("NVIDIA conversational mode: thinking disabled; JSON output enforced.")
+    else:
+        model = args.model or "phi3:mini"
+        generator = OllamaTextGenerator(
+            model=model,
+            base_url=args.base_url or "http://127.0.0.1:11434",
+            timeout_seconds=args.timeout or 90.0,
+        )
+
+    diagnostic_generator = DiagnosticTextGenerator(generator)
     with tempfile.TemporaryDirectory(prefix="convomitra-sim-") as temp_dir:
         engine = build_simulation_engine(
             Path(temp_dir) / "simulation.sqlite3",
             relationship=relationship,
             generator=diagnostic_generator,
         )
-        print(f"\nProfile: {label} | Model: {args.model}")
+        print(f"\nProfile: {label} | Provider: {args.provider} | Model: {model}")
         if args.debug_llm:
             print("LLM diagnostics enabled. Raw completions may contain private conversation text.")
         run_chat(
