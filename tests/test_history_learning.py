@@ -238,3 +238,27 @@ def test_sync_live_history_stops_at_trigger_timestamp(tmp_path: Path) -> None:
     )
     assert [row.message_id for row in rows] == ["f1"]
 
+def test_sync_preserves_source_order_for_same_second_messages(tmp_path: Path) -> None:
+    connector = tmp_path / "whatsapp.sqlite3"
+    app = tmp_path / "app.sqlite3"
+    make_connector_db(connector)
+    with sqlite3.connect(connector) as db:
+        db.executemany(
+            "INSERT INTO messages VALUES (?, ?, ?, ?, ?, 'text', ?, 'live')",
+            [
+                ("z-first", "friend@s.whatsapp.net", "friend@s.whatsapp.net", 0, 1700000180, "first in source"),
+                ("a-second", "friend@s.whatsapp.net", "friend@s.whatsapp.net", 0, 1700000180, "second in source"),
+            ],
+        )
+
+    sync_selected_history(
+        connector_database=connector,
+        application_database=app,
+    )
+    rows = ConversationHistoryStore(app).get_recent(
+        provider="whatsapp-linked-device",
+        contact_id="friend@s.whatsapp.net",
+        limit=10,
+    )
+    assert [row.message_id for row in rows[-2:]] == ["z-first", "a-second"]
+
