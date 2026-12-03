@@ -122,6 +122,14 @@ Disabling the per-contact switch blocks delivery for that contact. Removing a co
 
 Manual mode is a global immediate stop. Switching to Automatic makes eligible contacts available for automatic replies again; sending still requires every other safety gate. Do not enable outbound delivery until recipient restrictions, active hours, contact approval, and the risks of unofficial WhatsApp automation are understood. Use a secondary/test account for experiments.
 
+## Continuous conversation learning
+
+For selected private contacts, each live inbound message triggers a refresh from the connector's stored conversation history. CONVOMITRA updates a persistent style observation from the owner's sent messages, weights the most recent 30 eligible owner messages for current style, and supplies that observation plus recent owner-authored examples to the model. The generation context includes up to 60 recent messages for continuity.
+
+Emoji-only text and WhatsApp reaction events are treated as conversation context, not as a permanent stop signal. A no-response decision applies only to that one event; later messages are still processed.
+
+Saved relationship labels are starting points, not permanent truths. The model is instructed to reassess newer conversation evidence, distinguish a one-sided proposal from mutual acceptance, and avoid assuming partner, engagement, or spouse status without clear confirmation. This is ongoing context/profile adaptation, not automatic foundation-model fine-tuning. A separate long-term relationship-milestone memory is not implemented yet, so very old transitions outside the recent context may not be retained reliably.
+
 ## How CONVOMITRA works
 
 ```text
