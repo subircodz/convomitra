@@ -113,6 +113,20 @@ def test_inferred_profile_uses_only_owner_messages() -> None:
     assert all("Please reply formally" not in sample for sample in profile["examples"])
 
 
+def test_inferred_profile_analyses_more_than_twelve_owner_messages() -> None:
+    messages = tuple(
+        ConversationMessage(
+            f"owner-{index}", "owner", "ami tumi bhalo achho",
+            datetime(2026, 1, index + 1, tzinfo=UTC), True,
+        )
+        for index in range(20)
+    )
+    profile = infer_style_profile(messages)
+    assert profile["sample_count"] == 20
+    assert profile["analysis_message_count"] == 20
+    assert len(profile["examples"]) == 5
+
+
 def test_sensitive_owner_messages_are_not_used_as_style_examples() -> None:
     message = ConversationMessage(
         "sensitive", "owner", "My bank account number is 1234567890",
