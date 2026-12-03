@@ -114,14 +114,13 @@ For a contact to receive an automatic reply, all of the following must be true:
 - **Enable automatic replies for this contact** is switched on in that contact's reviewed profile card.
 - The connector operating mode is `automatic`.
 - The configured active reply window is open.
-- No active manual-takeover pause exists for that contact.
 - The WhatsApp session is connected and the connector's final authorization checks pass.
 
 Disabling the per-contact switch blocks delivery for that contact. Removing a contact from the candidate list also disables its per-contact switch. Revoking profile approval disables automatic replies. Group and broadcast sending remains blocked.
 
 **Outbound dispatch is disabled by default.** Setting the dashboard to Automatic or enabling an individual contact switch does not override the global environment switch. The connector's health endpoint reports the effective `outboundDispatchEnabled` state. If it reports `false`, generated replies remain drafts.
 
-Do not enable outbound delivery until the recipient restriction, active hours, contact approval, manual takeover behavior, and risks of unofficial WhatsApp automation are understood. Use a secondary/test account for experiments.
+Manual mode is a global immediate stop. Switching to Automatic makes eligible contacts available for automatic replies again; sending still requires every other safety gate. Do not enable outbound delivery until recipient restrictions, active hours, contact approval, and the risks of unofficial WhatsApp automation are understood. Use a secondary/test account for experiments.
 
 ## How CONVOMITRA works
 
@@ -356,7 +355,7 @@ It is not a general-purpose chatbot or bulk messaging bot. It is designed as a p
 
 ### Can CONVOMITRA automatically reply to WhatsApp messages?
 
-The connector contains an experimental guarded live-reply path. Automatic delivery is not enabled by default. It requires a master environment switch, one exact configured recipient JID, Automatic operating mode, an allowed active time window, an enabled candidate, and no active manual-takeover pause. A dashboard mode change alone does not enable sending.
+The connector contains an experimental guarded live-reply path. Automatic delivery is not enabled by default. It requires the master environment switch, an approved and enabled private-contact candidate, that contact’s automatic-reply permission, Automatic operating mode, and an allowed active time window. Switching to Manual stops automatic replies globally immediately. Switching back to Automatic restores eligibility; no timed manual-takeover pause is applied.
 
 ### Why does CONVOMITRA generate a draft but not send it?
 
