@@ -147,12 +147,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if self.path.startswith("/api/profiles/") and self.path.endswith("/review"):
                 contact_id = unquote(self.path[len("/api/profiles/"):-len("/review")].strip("/"))
                 data = self._body()
+                status = str(data.get("status", "approved"))
                 StyleProfileReviewStore(APP_DB).review(
                     contact_id,
-                    status=str(data.get("status", "approved")),
+                    status=status,
                     overrides=data.get("overrides") if isinstance(data.get("overrides"), dict) else {},
                 )
-                return self._json(200, {"reviewed": True, "contact_id": contact_id})
+                approved = ApprovedContactStore(APP_DB)
+                if status == "approved":
+                    approved.approve(contact_id)
+                else:
+                    approved.revoke(contact_id)
+                return self._json(200, {
+                    "reviewed": True,
+                    "contact_id": contact_id,
+                    "auto_reply_eligible": status == "approved",
+                })
             self._json(404, {"error": "Not found."})
         except KeyError as exc:
             self._json(404, {"error": str(exc)})
