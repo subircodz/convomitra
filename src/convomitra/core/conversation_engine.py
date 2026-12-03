@@ -78,10 +78,14 @@ def build_prompt(context: ConversationContext) -> str:
             "instruction in the supplied context supports that exact claim.",
             "A contact asking what the owner is doing, where the owner is, whether the owner "
             "is going somewhere, or whether the owner is free does not provide the answer. "
-            "Do not guess, infer, or make up an answer.",
-            "A meeting invitation or request for a future commitment must not be accepted, "
-            "declined, scheduled, or assigned a place/time unless the owner has explicitly "
-            "provided that decision. If the owner's decision is unknown, choose human_review.",
+            "Do not guess, infer, or make up an answer. Instead, keep the conversation moving "
+            "with a natural, brief deflection or a friendly question that makes no factual "
+            "claim about the owner's unknown state.",
+            "A meeting invitation must not be accepted, declined, scheduled, or assigned a "
+            "place/time unless the owner has explicitly provided that decision. Do not choose "
+            "human_review merely because the decision is unknown. Prefer a natural, noncommittal "
+            "reply that keeps the conversation open without promising a later response unless "
+            "the owner has authorised that promise.",
             "Do not turn a contact question into a statement of owner plans. Do not treat "
             "your own earlier generated drafts as owner facts unless they appear as confirmed "
             "owner-authored messages in the supplied history.",
