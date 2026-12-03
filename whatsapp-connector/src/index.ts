@@ -21,6 +21,8 @@ let activeEnd = process.env.CONVOMITRA_ACTIVE_END ?? '07:30';
 let scheduleEnabled = true;
 let operatingMode: 'manual' | 'automatic' | 'paused' = 'manual';
 const manualTakeoverPauseMs = 60 * 60 * 1000;
+// Keep provider dispatch hard-disabled until the full reply-generation and policy pipeline exists.
+const outboundDispatchEnabled = false;
 const configuredContactLimit = Number(process.env.CONVOMITRA_MAX_NIGHTLY_CONTACTS ?? 5);
 const maxNightlyContacts = Number.isFinite(configuredContactLimit) ? Math.min(5, Math.max(1, Math.floor(configuredContactLimit))) : 5;
 const mediaRetentionDays = Math.max(1, Number(process.env.CONVOMITRA_MEDIA_RETENTION_DAYS ?? 7));
@@ -448,7 +450,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/health') {
       const used = (db.prepare('SELECT COUNT(*) AS count FROM nightly_contact_usage WHERE local_date=?').get(localDateKey()) as { count: number }).count;
       return sendJson(res, 200, {
-        connected, ownerJid: ownerJid || null, operatingMode,
+        connected, ownerJid: ownerJid || null, operatingMode, outboundDispatchEnabled,
         overnight: { enabled: scheduleEnabled, timezone, start: activeStart, end: activeEnd, maxDistinctContacts: maxNightlyContacts, usedDistinctContacts: used }
       });
     }
@@ -489,6 +491,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === 'POST' && url.pathname === '/messages') {
       if (!connected || !sock) return sendJson(res, 503, { error: 'WhatsApp is not connected.' });
+      if (!outboundDispatchEnabled) return sendJson(res, 503, { error: 'Outbound dispatch is disabled in this build. No WhatsApp message was sent.' });
       if (operatingMode !== 'automatic') return sendJson(res, 403, { error: 'Operating mode is not Automatic. Outbound sending is blocked.' });
       if (!isInsideActiveWindow()) return sendJson(res, 403, { error: 'Outside the configured reply window.' });
       const data = await body(req);
