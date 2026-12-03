@@ -217,7 +217,7 @@ def sync_selected_history(
     source = sqlite3.connect(uri, uri=True)
     source.row_factory = sqlite3.Row
     try:
-        required = {"contacts", "chats", "messages", "candidates"}
+        required = {"contacts", "chats", "messages", "candidates", "lid_pn_mappings"}
         present = {row[0] for row in source.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if not required.issubset(present):
             raise RuntimeError("Connector database schema is incomplete.")
@@ -225,8 +225,19 @@ def sync_selected_history(
             SELECT c.jid, c.name, c.notify
             FROM candidates a
             JOIN contacts c ON c.jid=a.jid
-            JOIN chats h ON h.jid=a.jid
-            WHERE a.enabled=1 AND h.is_group=0
+            WHERE a.enabled=1
+              AND (
+                EXISTS (
+                    SELECT 1 FROM chats direct_chat
+                    WHERE direct_chat.jid=c.jid AND direct_chat.is_group=0
+                )
+                OR EXISTS (
+                    SELECT 1
+                    FROM lid_pn_mappings mapping
+                    JOIN chats lid_chat ON lid_chat.jid=mapping.lid
+                    WHERE mapping.pn=c.jid AND lid_chat.is_group=0
+                )
+              )
             ORDER BY c.jid
         """).fetchall()
         history = ConversationHistoryStore(application_database)
@@ -236,12 +247,25 @@ def sync_selected_history(
         for candidate in candidates:
             contact_id = str(candidate["jid"])
             approved.approve(contact_id)
-            rows = source.execute("""
-                SELECT message_key, sender_jid, from_me, timestamp, text
-                FROM messages
-                WHERE chat_jid=?
-                ORDER BY timestamp ASC, message_key ASC
-            """, (contact_id,)).fetchall()
+            chat_jids = source.execute("""
+                SELECT jid FROM chats
+                WHERE jid=? AND is_group=0
+                UNION
+                SELECT lid_chat.jid
+                FROM lid_pn_mappings mapping
+                JOIN chats lid_chat ON lid_chat.jid=mapping.lid
+                WHERE mapping.pn=? AND lid_chat.is_group=0
+                ORDER BY jid
+            """, (contact_id, contact_id)).fetchall()
+            rows = []
+            for chat_row in chat_jids:
+                rows.extend(source.execute("""
+                    SELECT message_key, sender_jid, from_me, timestamp, text
+                    FROM messages
+                    WHERE chat_jid=?
+                    ORDER BY timestamp ASC, message_key ASC
+                """, (str(chat_row["jid"]),)).fetchall())
+            rows.sort(key=lambda row: (int(row["timestamp"]), str(row["message_key"])))
             for row in rows:
                 text_value = str(row["text"] or "").strip()
                 if not text_value:
