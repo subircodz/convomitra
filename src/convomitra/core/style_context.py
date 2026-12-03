@@ -41,7 +41,9 @@ def build_contact_style_evidence(
         raise ValueError("max_examples must be a positive integer.")
     owner_messages = [
         item for item in messages
-        if item.is_from_owner and _is_safe_style_example(item.text)
+        if item.is_from_owner
+        and _is_safe_style_example(item.text)
+        and not item.text.startswith("[WhatsApp reaction:")
     ]
     examples = [item.text for item in owner_messages[-max_examples:]]
     if not examples:
