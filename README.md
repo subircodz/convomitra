@@ -338,3 +338,12 @@ See [Communication Style Learning](docs/STYLE_LEARNING.md) for the detailed desi
 ### Simplified operating model: automatic, not 100 manual profiles
 
 The owner does **not** manually create or maintain a profile for every contact. Contact-specific style is inferred automatically from the relevant conversation history when a candidate message arrives. A global style profile captures recurring owner-wide habits; per-contact observations are derived on demand or maintained automatically from reliably attributed owner-authored messages. Nemotron receives only the compact, relevant context for the current sender. The user should not have to curate 100 profiles. Contact identity and eligibility are resolved by the contact/permission layer; style inference is a separate step. See [the style-learning specification](docs/STYLE_LEARNING.md).
+
+
+## Experimental QR-linked WhatsApp connector
+
+An experimental Node.js sidecar now explores the QR-linked-device method used by Periskope. It requests available history sync, stores contacts/chats/messages locally, and exposes a local authenticated API for contact selection and conversation retrieval. The connector uses the published @periskope/baileys package.
+
+This is an unofficial WhatsApp Web-compatible integration, not the official WhatsApp Business Platform. It is not ban-safe, and full history availability is not guaranteed. The connector is not yet wired into the Python conversation engine or dashboard, and autonomous sending is not enabled. See [WhatsApp Linked-Device Connector Investigation](docs/WHATSAPP_LINKED_DEVICE.md) and [the connector README](whatsapp-connector/README.md).
+
+To try the isolated connector, use Node.js 20+, then run npm install, npm run typecheck and npm start from whatsapp-connector/. Scan the QR using WhatsApp > Linked Devices. Start with a secondary/test account.
