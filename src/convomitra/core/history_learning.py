@@ -23,7 +23,7 @@ from convomitra.core.conversation_history import ConversationHistoryStore
 _PROVIDER = "whatsapp-linked-device"
 _EMOJI = re.compile("[\\U0001F300-\\U0001FAFF\\U00002600-\\U000027BF]")
 _PLAYFUL = re.compile(r"\\b(lol|haha+|hehe+|lmao|😂|🤣|😜|😉|😘)\\b", re.IGNORECASE)
-_HINGLISH = {"hai", "hain", "ho", "kya", "kyun", "nahi", "nahin", "acha", "accha", "haan", "nahi", "kar", "raha", "rahi", "karo", "kaise", "kal", "aaj"}
+_HINGLISH = {"hai", "hain", "ho", "kya", "kyun", "nahi", "nahin", "acha", "accha", "haan", "kar", "raha", "rahi", "karo", "kaise", "kal", "aaj"}
 _BENGALI_ROMAN = {"ki", "korcho", "koro", "bhalo", "kemon", "ache", "achhe", "na", "ami", "tumi", "tumi", "keno", "kothay", "hobe", "hocche", "korbo", "gecho"}
 _ASSAMESE_ROMAN = {"ki", "kora", "korisa", "koriso", "kene", "bhal", "bhalke", "ase", "aase", "moi", "tumi", "apuni", "nai", "hobo", "korim"}
 _SENSITIVE = ("password", "passwd", "otp", "cvv", "bank account", "account number", "upi id", "medical report", "prescription", "diagnosis")
