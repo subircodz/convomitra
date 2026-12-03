@@ -98,6 +98,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return self._json(200, StyleProfileReviewStore(APP_DB).list_reviews())
             if self.path == "/api/health":
                 return self._json(200, connector_request("/health"))
+            if self.path == "/api/pairing":
+                return self._json(200, connector_request("/pairing"))
             self._json(404, {"error": "Not found."})
         except Exception as exc:
             self._json(503, {"error": str(exc)})
