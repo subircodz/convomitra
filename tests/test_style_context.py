@@ -75,3 +75,27 @@ def test_prompt_context_can_include_only_this_contact_owner_style_examples() -> 
 
     assert '"owner_message_examples": ["arey kichu na re 😄"]' in prompt
     assert '"evidence_level": "contact_history"' in prompt
+
+
+def test_prompt_infers_relationship_and_tone_when_no_profile_is_configured() -> None:
+    from convomitra.core.communication import build_conversation_context
+    from convomitra.core.conversation_engine import build_prompt
+
+    history = (
+        message("1", "friend-1", "ki korchis?", False),
+        message("2", "owner", "arey kichu na re 😄", True),
+        message("3", "friend-1", "office a niki?", False),
+        message("4", "owner", "na re, ekhono ber hoi ni", True),
+    )
+    context = build_conversation_context(
+        contact_id="friend-1",
+        history=history,
+        profile=ContactCommunicationProfile(contact_id="friend-1"),
+    )
+
+    prompt = build_prompt(context, profile_configured=False)
+
+    assert '"profile_configured": false' in prompt
+    assert '"relationship": "infer_from_same_contact_history"' in prompt
+    assert '"tone": "infer_from_owner_style_examples"' in prompt
+    assert "If no profile exists, infer the relationship and tone" in prompt
