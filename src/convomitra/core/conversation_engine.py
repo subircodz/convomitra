@@ -293,9 +293,9 @@ class ConversationEngine:
             )
         saved_profile = self.profiles.get(contact_id)
         profile = saved_profile or self.profiles.get_or_default(contact_id)
-        messages = self.history.get_recent(
+        messages = self.history.get_recent_at_or_before(
             provider=self.provider, contact_id=contact_id,
-            limit=self.max_history_messages,
+            at_or_before=message.sent_at, limit=self.max_history_messages,
         )
         try:
             context = build_conversation_context(
@@ -303,7 +303,8 @@ class ConversationEngine:
                 max_messages=self.max_history_messages,
             )
             style_messages = self.history.get_recent_owner_messages(
-                provider=self.provider, contact_id=contact_id, limit=20
+                provider=self.provider, contact_id=contact_id, limit=20,
+                at_or_before=message.sent_at,
             )
             raw = self.generator.generate(
                 build_prompt(
