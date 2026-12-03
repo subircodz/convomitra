@@ -286,19 +286,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 token = CONNECTOR_TOKEN.read_text(encoding="utf-8").strip()
                 if self.headers.get("Authorization") != "Bearer " + token:
                     return self._json(401, {"error": "Unauthorized."})
-                if not _LIVE_DRAFT_LOCK.acquire(blocking=False):
-                    return self._json(429, {
-                        "error": "Draft generation is busy; this message was not processed.",
-                        "reason": "draft_generation_busy",
-                    })
+                data = self._body()
+                # Serialize live drafting without dropping messages that arrive while
+                # another model request is running. The connector waits for this response.
                 try:
-                    result = draft_live_inbound(self._body())
+                    with _LIVE_DRAFT_LOCK:
+                        result = draft_live_inbound(data)
                 except Exception:
                     print("dashboard: live inbound draft failed; traceback follows:", flush=True)
                     traceback.print_exc()
                     raise
-                finally:
-                    _LIVE_DRAFT_LOCK.release()
                 return self._json(200, result)
             if self.path == "/api/sync-history":
                 result = sync_selected_history(
