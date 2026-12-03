@@ -381,3 +381,61 @@ def test_live_generation_context_is_isolated_between_contacts(tmp_path) -> None:
     assert "ONLY_FRIEND_A_STYLE" not in manager_prompt
     assert '"relationship": "manager"' in manager_prompt
     assert '"tone": "professional"' in manager_prompt
+
+
+
+def test_emoji_only_message_does_not_prevent_processing_later_messages(tmp_path) -> None:
+    database = tmp_path / "convomitra.sqlite3"
+    approved = ApprovedContactStore(database)
+    approved.approve("contact-1")
+    profiles = ContactProfileStore(database)
+    profiles.save(ContactCommunicationProfile.for_relationship("contact-1", Relationship.CLOSE_FRIEND))
+    history = ConversationHistoryStore(database)
+    generator = FakeGenerator(json.dumps({"action": "no_response", "reason": "emoji acknowledgement"}))
+    engine = ConversationEngine(
+        provider="test", approved_contacts=approved, profiles=profiles,
+        history=history, generator=generator,
+    )
+
+    first = engine.draft_for_inbound(
+        make_message("emoji", "contact-1", "❤️", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert first.action is DraftAction.NO_RESPONSE
+
+    generator.response = json.dumps({
+        "action": "reply", "text": "I am here. What happened?", "reaction": None,
+    })
+    second = engine.draft_for_inbound(
+        make_message("follow-up", "contact-1", "Are you there?", 2),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert second.action is DraftAction.REPLY
+    assert second.status is DraftStatus.READY
+    assert len(generator.prompts) == 2
+    assert "❤️" in generator.prompts[1]
+
+
+def test_prompt_uses_recent_learned_style_and_rechecks_relationship_context(tmp_path) -> None:
+    engine, generator = setup_engine(
+        tmp_path, {"action": "no_response", "reason": "test"},
+        relationship=Relationship.CLOSE_FRIEND,
+    )
+    engine.learned_style_profile = {
+        "sample_count": 80,
+        "recent_sample_count": 30,
+        "language": "english",
+        "tone": "friendly_or_neutral",
+        "emoji_usage": "occasional",
+        "observations": ["Recent owner messages are shorter and less playful."],
+    }
+    engine.draft_for_inbound(
+        make_message("latest", "contact-1", "Can we talk?", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    prompt = generator.prompts[0]
+    assert '"sample_count": 80' in prompt
+    assert '"recent_sample_count": 30' in prompt
+    assert '"language": "english"' in prompt
+    assert "newer, explicit evidence" in prompt
+    assert "Do not keep using an old close-friend" in prompt
