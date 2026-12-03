@@ -359,7 +359,7 @@ The connector contains an experimental guarded live-reply path. Automatic delive
 
 ### Why does CONVOMITRA generate a draft but not send it?
 
-The most common reason is that outbound dispatch is disabled or the incoming contact does not match the one exact JID configured for live replies. Check the connector health response for `outboundDispatchEnabled`. If it is `false`, delivery is disabled regardless of the dashboard's operating mode.
+The most common reason is that outbound dispatch is disabled, the contact is not approved and enabled, its per-contact automatic-reply permission is off, or the schedule is closed. Check the connector health response for `outboundDispatchEnabled`. If it is `false`, delivery is disabled regardless of the dashboard's operating mode.
 
 ### Can CONVOMITRA reply to WhatsApp groups?
 
