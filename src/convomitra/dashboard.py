@@ -12,10 +12,6 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import unquote
 from urllib.request import Request, urlopen
 
-from convomitra.config import load_project_environment
-
-load_project_environment()
-
 from convomitra.core.communication import (
     CommunicationTone,
     ContactCommunicationProfile,
@@ -31,6 +27,10 @@ from convomitra.core.conversation_history import ConversationHistoryStore
 from convomitra.core.history_learning import StyleProfileReviewStore, sync_selected_history
 from convomitra.llm.nvidia import DEFAULT_NVIDIA_MODEL, NvidiaNemotronTextGenerator
 from convomitra.llm.ollama import OllamaTextGenerator
+
+from convomitra.config import load_project_environment
+
+load_project_environment()
 
 ROOT = Path(__file__).resolve().parents[2]
 CONNECTOR_DB = Path(os.environ.get("CONVOMITRA_CONNECTOR_DB", ROOT / "whatsapp-connector/.data/whatsapp.sqlite3"))
