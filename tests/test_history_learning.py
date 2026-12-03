@@ -95,7 +95,7 @@ def test_inferred_profile_uses_only_owner_messages() -> None:
             datetime(2026, 1, 1, tzinfo=UTC), False,
         ),
         ConversationMessage(
-            "owner1", "owner", "ki korcho? haha 😜",
+            "owner1", "owner", "office a niki na, ki korcho? haha 😜",
             datetime(2026, 1, 2, tzinfo=UTC), True,
         ),
         ConversationMessage(
