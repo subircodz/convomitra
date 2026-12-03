@@ -82,6 +82,8 @@ For an eligible incoming private message, the Python pipeline:
 5. Builds a conversation engine using the configured language-model provider.
 6. Produces a guarded reply draft using relevant context and same-contact owner-authored style examples.
 
+Live incoming bursts are briefly coalesced per contact before generation, then processed sequentially. The history snapshot is bounded by the triggering message timestamp, so messages that arrived later cannot leak into an earlier reply's context. Draft logs identify the exact inbound message and text that triggered generation.
+
 The current reviewed profile interface exposes relationship, tone, and language overrides. Humour, teasing, reactions, and autonomy are derived from the selected relationship defaults; they are not currently independent dashboard controls.
 
 Style learning is prompt-time context retrieval. It is **not** automatic model fine-tuning. Unconfirmed AI drafts must not be treated as examples of the owner's actual writing.
