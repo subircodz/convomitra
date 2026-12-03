@@ -316,3 +316,68 @@ def test_grounded_non_commitment_reply_can_pass_deterministic_checks(tmp_path) -
     )
     assert result.action is DraftAction.REPLY
     assert result.status is DraftStatus.READY
+
+
+
+def test_live_generation_context_is_isolated_between_contacts(tmp_path) -> None:
+    database = tmp_path / "shared.sqlite3"
+    approved = ApprovedContactStore(database)
+    approved.approve("friend-a")
+    approved.approve("manager-b")
+    profiles = ContactProfileStore(database)
+    profiles.save(
+        ContactCommunicationProfile.for_relationship("friend-a", Relationship.CLOSE_FRIEND)
+    )
+    profiles.save(
+        ContactCommunicationProfile.for_relationship("manager-b", Relationship.MANAGER)
+    )
+    history = ConversationHistoryStore(database)
+    history.add_message(
+        provider="whatsapp-linked-device",
+        contact_id="friend-a",
+        message=ConversationMessage(
+            message_id="a-owner",
+            sender_id="owner",
+            text="ONLY_FRIEND_A_STYLE",
+            sent_at=datetime(2026, 12, 3, tzinfo=UTC),
+            is_from_owner=True,
+        ),
+    )
+    history.add_message(
+        provider="whatsapp-linked-device",
+        contact_id="manager-b",
+        message=ConversationMessage(
+            message_id="b-owner",
+            sender_id="owner",
+            text="ONLY_MANAGER_B_STYLE",
+            sent_at=datetime(2026, 12, 3, tzinfo=UTC),
+            is_from_owner=True,
+        ),
+    )
+    generator = FakeGenerator(json.dumps({"action": "no_response", "reason": "test"}))
+    engine = ConversationEngine(
+        provider="whatsapp-linked-device",
+        approved_contacts=approved,
+        profiles=profiles,
+        history=history,
+        generator=generator,
+    )
+
+    engine.draft_for_inbound(
+        make_message("a-inbound", "friend-a", "Hello friend", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    engine.draft_for_inbound(
+        make_message("b-inbound", "manager-b", "Hello manager", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+
+    friend_prompt, manager_prompt = generator.prompts
+    assert "ONLY_FRIEND_A_STYLE" in friend_prompt
+    assert "ONLY_MANAGER_B_STYLE" not in friend_prompt
+    assert '"relationship": "close_friend"' in friend_prompt
+    assert '"tone": "playful"' in friend_prompt
+    assert "ONLY_MANAGER_B_STYLE" in manager_prompt
+    assert "ONLY_FRIEND_A_STYLE" not in manager_prompt
+    assert '"relationship": "manager"' in manager_prompt
+    assert '"tone": "professional"' in manager_prompt
