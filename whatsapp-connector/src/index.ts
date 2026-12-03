@@ -330,6 +330,21 @@ async function requestLiveDraft(message: WAMessage) {
     ? node.reactionMessage.text : '';
   const isReactionEvent = !textBody.trim() && Boolean(reactionText);
   if (isReactionEvent) textBody = '[The contact reacted to a message with ' + reactionText + ']';
+
+  // Preserve the exact target of WhatsApp's Reply action separately from
+  // chronological history, which may no longer contain an older quoted message.
+  const messageNode = Object.values(node).find(value =>
+    value && typeof value === 'object' && 'contextInfo' in (value as Record<string, unknown>)
+  ) as Record<string, any> | undefined;
+  const contextInfo = messageNode?.contextInfo as Record<string, any> | undefined;
+  const quotedMessageId = typeof contextInfo?.stanzaId === 'string' ? contextInfo.stanzaId : '';
+  const quotedNode = contextInfo?.quotedMessage as Record<string, any> | undefined;
+  const quotedText = quotedNode
+    ? (typeof quotedNode.conversation === 'string'
+      ? quotedNode.conversation
+      : (quotedNode.extendedTextMessage?.text ?? quotedNode.imageMessage?.caption
+        ?? quotedNode.videoMessage?.caption ?? quotedNode.documentMessage?.caption ?? ''))
+    : '';
   if (typeof textBody !== 'string' || !textBody.trim()) return;
 
   const mapping = (remoteJid.endsWith('@lid') || remoteJid.endsWith('@hosted.lid'))
@@ -341,9 +356,21 @@ async function requestLiveDraft(message: WAMessage) {
   ).get(contactJid) as { enabled: number } | undefined;
   if (!candidate || candidate.enabled !== 1) return;
 
+  const storedQuote = quotedMessageId
+    ? db.prepare('SELECT from_me,text FROM messages WHERE chat_jid=? AND message_key IN (?,?)').get(
+      remoteJid, remoteJid + ':' + quotedMessageId + ':1', remoteJid + ':' + quotedMessageId + ':0'
+    ) as { from_me: number; text: string } | undefined
+    : undefined;
+  const replyTo = quotedMessageId ? {
+    messageId: quotedMessageId,
+    sender: storedQuote ? (storedQuote.from_me === 1 ? 'owner' : 'contact') : 'unknown',
+    text: storedQuote?.text || quotedText || '[Quoted message contains non-text content.]'
+  } : undefined;
   console.log(
     'CONVOMITRA processing inbound ' + remoteJid + ':' + messageId +
-    ' [' + textBody.trim() + '] for ' + contactJid
+    ' [' + textBody.trim() + ']' +
+    (replyTo ? ' replying to ' + replyTo.messageId + ' [' + replyTo.text + ']' : '') +
+    ' for ' + contactJid
   );
   try {
     const response = await fetch('http://127.0.0.1:8780/api/inbound', {
@@ -357,6 +384,7 @@ async function requestLiveDraft(message: WAMessage) {
         messageId: remoteJid + ':' + messageId + ':0',
         text: textBody.trim(),
         messageType: isReactionEvent ? 'reaction' : 'text',
+        replyTo,
         timestamp: Number(message.messageTimestamp ?? Math.floor(Date.now() / 1000))
       })
     });
@@ -368,7 +396,9 @@ async function requestLiveDraft(message: WAMessage) {
     if (result.status === 'ready' && result.action === 'reply' && typeof result.text === 'string') {
       console.log(
         'CONVOMITRA draft for inbound ' + remoteJid + ':' + messageId +
-        ' [' + textBody.trim() + '] from ' + contactJid + ': ' + result.text
+        ' [' + textBody.trim() + ']' +
+        (replyTo ? ' replying to ' + replyTo.messageId : '') +
+        ' from ' + contactJid + ': ' + result.text
       );
       if (outboundDispatchEnabled && result.autoReplyEnabled === true) {
         const delivery = await fetch('http://' + host + ':' + port + '/messages', {
