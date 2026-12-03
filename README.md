@@ -310,3 +310,8 @@ This is profile learning and retrieval, not automatic model fine-tuning. Incomin
 Historical chat import and live WhatsApp ingestion are separate capabilities. An explicit chat export can be imported only after the owner confirms the conversation and author mapping. A live provider can contribute only the events it actually exposes; arbitrary historical WhatsApp access must not be assumed. The learning system will include opt-in, per-contact pause/reset/delete controls, retention limits, sensitive-content exclusions, and attribution checks.
 
 See [Communication Style Learning](docs/STYLE_LEARNING.md) for the detailed design and evaluation criteria. **This learning pipeline is approved but not implemented yet.**
+
+
+### Simplified operating model: automatic, not 100 manual profiles
+
+The owner does **not** manually create or maintain a profile for every contact. Contact-specific style is inferred automatically from the relevant conversation history when a candidate message arrives. A global style profile captures recurring owner-wide habits; per-contact observations are derived on demand or maintained automatically from reliably attributed owner-authored messages. Nemotron receives only the compact, relevant context for the current sender. The user should not have to curate 100 profiles. Contact identity and eligibility are resolved by the contact/permission layer; style inference is a separate step. See [the style-learning specification](docs/STYLE_LEARNING.md).
