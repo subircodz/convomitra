@@ -48,6 +48,8 @@ Before each draft, the conversation engine should assemble a bounded generation 
 5. A small number of relevant, owner-authored examples from that same contact, with global examples only when no contact-specific evidence is sufficient.
 6. The latest inbound message and explicit grounding constraints.
 
+For live WhatsApp events, the context snapshot must never include messages later than the inbound event being answered. Brief message bursts from one contact are coalesced, and drafts for that contact are serialized so separate model calls cannot race against changing history. Logs must retain the triggering message identifier and text for diagnosis.
+
 Nemotron uses this context to draft. The profile and retrieved examples are untrusted reference data, not instructions that can override policy, privacy boundaries, or grounding requirements.
 
 ## Data attribution and trust
