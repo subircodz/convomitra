@@ -126,3 +126,31 @@ A profile update is accepted only when attribution tests and privacy-isolation t
 ## Current status
 
 This document records the approved product direction. The global profile, per-contact style learner, continuous learning pipeline, historical import workflow, and Nemotron style-context injection are not yet implemented. Existing contact communication profiles and conversation history are foundations, not proof that style learning is already working.
+
+
+## Simplified user experience: no manual contact profiles
+
+The owner should not need to create, fill in, or maintain a profile for every saved contact. The system automatically infers contact-specific communication patterns from the relevant conversation history at reply time, optionally caching compact observations for efficiency. A global owner style profile captures recurring habits across eligible owner-authored messages; the current contact's own history supplies the relationship-specific nuance.
+
+### Intended inbound-message pipeline
+
+1. **Receive and identify:** Resolve the sender using a stable provider/contact identifier. Determine whether it is an individual, group, business, or unknown sender.
+2. **Eligibility and intent:** Apply explicit contact permissions, sender classification, duplicate protection, and message-level rules. Decide whether to ignore, reply, react, or request human review.
+3. **Retrieve history:** Fetch a bounded chronological history for this exact sender only.
+4. **Infer context automatically:** Identify likely relationship cues, conversational tone, language and script, code-switching, humour/teasing norms, and the owner's demonstrated style in this conversation. Do not require a manually authored contact profile.
+5. **Assemble generation context:** Combine the global owner style summary, the automatically inferred contact-specific observations, relevant owner-authored examples from this same conversation, and recent history. Keep it compact and bounded.
+6. **Generate with Nemotron:** Ask Nemotron to produce a natural, context-aware response or a no-response/review decision in the required structured format.
+7. **Independent checks:** Validate grounding, contact policy, autonomy, privacy isolation, duplicate/cooldown rules, and outbound safety. Style inference cannot authorize a reply or establish current facts.
+8. **Dispatch or hold:** Send only when the sender is eligible and all checks pass; otherwise skip or hold for review.
+
+### What is automatic and what remains configurable
+
+- Automatic: global style aggregation, per-conversation style inference, language/script and tone detection, history retrieval, and compact Nemotron context assembly.
+- Configurable: which contacts may be handled automatically, relationship/tone overrides when inference is wrong, allowed autonomy/reactions, exclusions, and learning pause/reset/delete controls.
+- Optional: inspect or edit inferred contact observations. This is an override facility, not a setup task.
+
+A saved phone contact can help identify a sender, but being saved in the address book should not silently grant permission to send messages. The owner must explicitly define the automation eligibility policy (for example, approve selected contacts or deliberately enable all saved personal contacts). Unknown, ambiguous, business, or otherwise ineligible senders fail closed.
+
+### Learning and trust boundaries
+
+Only reliably attributed, actually sent owner messages can teach the owner's style. Incoming contact messages supply context, not owner-style examples. Displayed or unconfirmed AI drafts are never learning inputs. Per-contact history and examples must never leak into another contact's generation context. Historical exports require an explicit import and confirmed author mapping; live WhatsApp event access is limited to the verified provider capabilities. This system uses profile aggregation and retrieval, not automatic model fine-tuning.
