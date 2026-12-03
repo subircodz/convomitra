@@ -52,7 +52,7 @@ def test_simulator_does_not_store_unconfirmed_generated_reply(tmp_path, monkeypa
             '{"action":"reply","text":"Office a jabo.","reaction":null}'
         ),
     )
-    answers = iter(["ki koro?", "n"])
+    answers = iter(["ki koro?", "n", "/exit"])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
 
     run_chat(engine)
