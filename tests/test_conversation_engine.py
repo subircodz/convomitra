@@ -439,3 +439,38 @@ def test_prompt_uses_recent_learned_style_and_rechecks_relationship_context(tmp_
     assert '"language": "english"' in prompt
     assert "newer, explicit evidence" in prompt
     assert "Do not keep using an old close-friend" in prompt
+
+def test_live_reply_context_excludes_messages_after_triggering_event(tmp_path) -> None:
+    engine, generator = setup_engine(
+        tmp_path, {"action": "no_response", "reason": "context boundary test"},
+        relationship=Relationship.CLOSE_FRIEND,
+    )
+    future_owner = ConversationMessage(
+        message_id="future-owner",
+        sender_id="owner",
+        text="FUTURE_OWNER_MESSAGE_MUST_NOT_APPEAR",
+        sent_at=datetime(2026, 12, 3, tzinfo=UTC) + timedelta(minutes=2),
+        is_from_owner=True,
+    )
+    future_contact = ConversationMessage(
+        message_id="future-contact",
+        sender_id="contact-1",
+        text="FUTURE_CONTACT_MESSAGE_MUST_NOT_APPEAR",
+        sent_at=datetime(2026, 12, 3, tzinfo=UTC) + timedelta(minutes=3),
+        is_from_owner=False,
+    )
+    engine.history.add_message(
+        provider="test", contact_id="contact-1", message=future_owner,
+    )
+    engine.history.add_message(
+        provider="test", contact_id="contact-1", message=future_contact,
+    )
+
+    current = make_message("current", "contact-1", "CURRENT_TRIGGER_MESSAGE", 1)
+    engine.draft_for_inbound(current, sender_kind=SenderKind.PERSONAL)
+
+    prompt = generator.prompts[0]
+    assert "CURRENT_TRIGGER_MESSAGE" in prompt
+    assert "FUTURE_OWNER_MESSAGE_MUST_NOT_APPEAR" not in prompt
+    assert "FUTURE_CONTACT_MESSAGE_MUST_NOT_APPEAR" not in prompt
+
