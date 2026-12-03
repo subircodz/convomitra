@@ -21,6 +21,7 @@ const activeEnd = process.env.CONVOMITRA_ACTIVE_END ?? '07:30';
 const configuredContactLimit = Number(process.env.CONVOMITRA_MAX_NIGHTLY_CONTACTS ?? 5);
 const maxNightlyContacts = Number.isFinite(configuredContactLimit) ? Math.min(5, Math.max(1, Math.floor(configuredContactLimit))) : 5;
 const mediaRetentionDays = Math.max(1, Number(process.env.CONVOMITRA_MEDIA_RETENTION_DAYS ?? 7));
+const maxMediaBytes = Math.max(1024, Number(process.env.CONVOMITRA_MAX_MEDIA_BYTES ?? 20 * 1024 * 1024));
 
 function localDateKey(date = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -134,6 +135,7 @@ async function downloadIncomingMedia(message: WAMessage) {
   try {
     const downloaded = await downloadMediaMessage(message, 'buffer', {});
     if (!Buffer.isBuffer(downloaded) || downloaded.length === 0) throw new Error('Media download returned no bytes.');
+    if (downloaded.length > maxMediaBytes) throw new Error('Media exceeds the configured local download limit.');
     const safeId = createHash('sha256').update(messageKey).digest('hex');
     const filePath = path.join(mediaDir, safeId);
     await writeFile(filePath, downloaded, { mode: 0o600 });
@@ -260,7 +262,7 @@ const server = createServer(async (req, res) => {
       return sendJson(res, 200, rows);
     }
     if (req.method === 'GET' && parts.length === 2 && parts[0] === 'media') {
-      const row = db.prepare('SELECT media_path,mime_type,file_name FROM media WHERE message_key=?').get(parts[1]) as { media_path: string; mime_type: string; file_name: string } | undefined;
+      const row = db.prepare('SELECT media_path,mime_type,file_name FROM media WHERE message_key=?').get(decodeURIComponent(parts[1])) as { media_path: string; mime_type: string; file_name: string } | undefined;
       if (!row) return sendJson(res, 404, { error: 'Media not found or not downloaded.' });
       try { await stat(row.media_path); } catch { return sendJson(res, 404, { error: 'Media file is missing.' }); }
       res.writeHead(200, { 'content-type': row.mime_type, 'content-disposition': 'inline; filename="' + row.file_name.replace(/["\\\\]/g, '_') + '"', 'cache-control': 'no-store' });
