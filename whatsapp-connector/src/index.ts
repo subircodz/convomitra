@@ -5,7 +5,7 @@ import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
-import makeWASocket, { Browsers, DisconnectReason, downloadMediaMessage, fetchLatestWaWebVersion, useMultiFileAuthState, type Contact, type WAMessage } from '@periskope/baileys';
+import makeWASocket, { Browsers, DisconnectReason, downloadMediaMessage, fetchLatestWaWebVersion, useMultiFileAuthState, type Contact, type LIDMapping, type WAMessage } from '@periskope/baileys';
 import qrcode from 'qrcode-terminal';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -67,6 +67,8 @@ db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 db.exec([
   'CREATE TABLE IF NOT EXISTS contacts (jid TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT "", notify TEXT NOT NULL DEFAULT "", verified_name TEXT NOT NULL DEFAULT "", updated_at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS lid_pn_mappings (lid TEXT PRIMARY KEY, pn TEXT NOT NULL, updated_at TEXT NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS idx_lid_pn_mappings_pn ON lid_pn_mappings(pn)',
   'CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT "", is_group INTEGER NOT NULL, last_message_at INTEGER, updated_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS messages (message_key TEXT PRIMARY KEY, chat_jid TEXT NOT NULL, sender_jid TEXT NOT NULL, from_me INTEGER NOT NULL, timestamp INTEGER NOT NULL, message_type TEXT NOT NULL, text TEXT NOT NULL, source TEXT NOT NULL)',
   'CREATE INDEX IF NOT EXISTS idx_messages_chat_time ON messages(chat_jid, timestamp DESC)',
@@ -115,6 +117,14 @@ function saveMessage(m: WAMessage, source: string) {
 function saveContacts(items: Partial<Contact>[]) {
   const tx = db.transaction((rows: Partial<Contact>[]) => rows.forEach(saveContact));
   tx(items);
+}
+const lidPnMappingUpsert = db.prepare('INSERT INTO lid_pn_mappings (lid,pn,updated_at) VALUES (@lid,@pn,@updated_at) ON CONFLICT(lid) DO UPDATE SET pn=excluded.pn, updated_at=excluded.updated_at');
+function saveLidPnMappings(items: LIDMapping[]) {
+  const now = new Date().toISOString();
+  for (const item of items) {
+    if (!item.lid || !item.pn) continue;
+    lidPnMappingUpsert.run({ lid: item.lid, pn: item.pn, updated_at: now });
+  }
 }
 async function downloadIncomingMedia(message: WAMessage) {
   if (!sock || message.key.fromMe || !message.key.remoteJid || message.key.remoteJid.endsWith('@g.us')) return;
@@ -277,7 +287,7 @@ async function connect() {
       scheduleReconnect();
     }
   });
-  sock.ev.on('messaging-history.set', ({ chats, contacts, messages }) => {
+  sock.ev.on('messaging-history.set', ({ chats, contacts, messages, lidPnMappings = [] }) => {
     const now = new Date().toISOString();
     const tx = db.transaction(() => {
       for (const chat of chats) {
@@ -285,11 +295,13 @@ async function connect() {
         chatUpsert.run({ jid: chat.id, name: chat.name ?? '', is_group: chat.id.endsWith('@g.us') ? 1 : 0, last_message_at: null, updated_at: now });
       }
       saveContacts(contacts);
+      saveLidPnMappings(lidPnMappings);
       saveMessages(messages, 'history');
     });
     tx();
-    console.log('History batch stored: ' + chats.length + ' chats, ' + contacts.length + ' contacts, ' + messages.length + ' messages.');
+    console.log('History batch stored: ' + chats.length + ' chats, ' + contacts.length + ' contacts, ' + messages.length + ' messages, ' + lidPnMappings.length + ' LID-PN mappings.');
   });
+  sock.ev.on('lid-mapping.update', mapping => saveLidPnMappings([mapping]));
   sock.ev.on('contacts.upsert', saveContacts);
   sock.ev.on('contacts.update', items => saveContacts(items));
   sock.ev.on('chats.upsert', items => {
