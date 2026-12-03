@@ -42,7 +42,7 @@ In another terminal, from the repository root:
 
     python -m convomitra.dashboard
 
-Open http://127.0.0.1:8780. The dashboard binds to loopback only. It reads the connector token locally and never displays it. Select contacts, then click "Sync history & analyse selected". Only selected private candidates are imported. For live text drafting, keep this dashboard running and ensure the configured local Ollama model is available.
+Open http://127.0.0.1:8780. The dashboard binds to loopback only. It reads the connector token locally and never displays it. Select contacts, then click "Sync history & analyse selected". Only selected private candidates are imported. For live text drafting, keep this dashboard running and configure either the local Ollama provider or the hosted NVIDIA provider. Ollama remains the default.
 
 Paths can be overridden with:
 - CONVOMITRA_CONNECTOR_DB
@@ -53,6 +53,14 @@ Paths can be overridden with:
 - CONVOMITRA_OLLAMA_MODEL (default: phi3:mini)
 - CONVOMITRA_OLLAMA_URL (default: http://127.0.0.1:11434)
 - CONVOMITRA_OLLAMA_TIMEOUT (default: 90 seconds)
+- CONVOMITRA_LLM_PROVIDER (`ollama` by default; set to `nvidia` for hosted Nemotron)
+- NVIDIA_API_KEY (required only when `CONVOMITRA_LLM_PROVIDER=nvidia`; keep it outside source control)
+- CONVOMITRA_NVIDIA_MODEL (default: `nvidia/nemotron-3-ultra-550b-a55b`)
+- CONVOMITRA_NVIDIA_URL (default: `https://integrate.api.nvidia.com/v1`)
+- CONVOMITRA_NVIDIA_TIMEOUT (default: 180 seconds)
+- CONVOMITRA_NVIDIA_MAX_TOKENS (default: 512)
+- CONVOMITRA_NVIDIA_TEMPERATURE (default: 0.2)
+- CONVOMITRA_NVIDIA_REASONING (`none` by default; set to `high` to enable reasoning)
 - CONVOMITRA_ENABLE_OUTBOUND_DISPATCH (default: unset/false)
 - CONVOMITRA_LIVE_REPLY_CONTACT_JID (default: unset; exact one-contact allowlist)
 
@@ -63,9 +71,9 @@ The default application database is ~/.local/share/convomitra/convomitra.sqlite3
 - QR pairing and real history sync must be tested on the owner's device.
 - WhatsApp may provide only a limited history window. A successful sync is not proof that every old message was received.
 - Historical media backfill is not implemented by this importer.
-- Live inbound text from an enabled private candidate is forwarded to the local Python draft pipeline. The pipeline checks the Python approval store, imports the latest available history while excluding the triggering event, applies the reviewed contact profile, and asks the configured local Ollama model for a draft.
+- Live inbound text from an enabled private candidate is forwarded to the local Python draft pipeline. The pipeline checks the Python approval store, imports the latest available history while excluding the triggering event, applies the reviewed contact profile, and asks the configured model provider for a draft. With NVIDIA selected, the bounded conversation context is sent to NVIDIA's hosted API; with Ollama selected, it stays on the local Ollama endpoint.
 - A draft is printed in the connector terminal. `ready` means a draft passed deterministic checks, not that it was delivered.
 - WhatsApp outbound dispatch is opt-in and off by default. It is enabled only when both `CONVOMITRA_ENABLE_OUTBOUND_DISPATCH=true` and `CONVOMITRA_LIVE_REPLY_CONTACT_JID` are set in the connector environment. The exact JID is enforced again by the connector send endpoint, so no other contact can receive an automatic reply. The connector also requires Automatic mode, an active reply schedule, an enabled candidate, no active manual takeover, and the daily contact limit. The dashboard operating-mode setting alone never enables sending.
 - Group, broadcast, unselected, and unapproved contacts are excluded from the live drafting pipeline. Media-only messages are skipped for now.
-- No message text is sent to NVIDIA or another hosted model by this importer or style analyser.
+- The history importer and style analyser do not send message text to NVIDIA. Live drafting sends the relevant bounded conversation history and prompt to NVIDIA only when the owner explicitly selects the NVIDIA provider.
 - The connector itself is unofficial and carries platform/account risk. No ban-safe guarantee is possible.
