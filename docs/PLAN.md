@@ -218,7 +218,8 @@ Acceptance criteria:
 
 
 Safety progress:
-- Added a provider-independent deterministic post-generation check. Known owner-state questions and meeting requests require human review even when the model proposes an answer.
-- Added checks for selected unsupported first-person claims and exact repetition of contact-authored messages.
-- Added unit tests for the observed Nemotron failure patterns and a safe non-commitment reply.
-- This is a conservative initial lexical layer, not complete semantic or multilingual fact verification. Passing the checks is not proof of truth, and no automatic WhatsApp dispatch is enabled.
+- Added provider-independent post-generation checks.
+- Unknown owner-state questions and meeting invitations can receive safe, noncommittal replies instead of being automatically escalated.
+- Selected unsupported first-person state/location claims, obvious unauthorised meeting commitments, and exact repetitions of contact-authored messages are routed to review.
+- This is an initial lexical safeguard, not complete semantic or multilingual fact verification. Paraphrased hallucinations may still pass.
+- WhatsApp dispatch is not implemented. Autonomous send behaviour must be evaluated against a multilingual test set before provider integration.
