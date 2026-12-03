@@ -25,6 +25,7 @@ _EMOJI = re.compile("[\\U0001F300-\\U0001FAFF\\U00002600-\\U000027BF]")
 _PLAYFUL = re.compile(r"\\b(lol|haha+|hehe+|lmao)\\b|[😂🤣😜😉😘]", re.IGNORECASE)
 _HINGLISH = {"hai", "hain", "ho", "kya", "kyun", "nahi", "nahin", "acha", "accha", "haan", "kar", "raha", "rahi", "karo", "kaise", "kal", "aaj"}
 _BENGALI_ROMAN = {"ki", "korcho", "koro", "bhalo", "kemon", "ache", "achhe", "na", "ami", "tumi", "keno", "kothay", "hobe", "hocche", "korbo", "gecho"}
+_ENGLISH_MARKERS = {"office", "work", "meeting", "call", "busy", "free", "today", "tomorrow", "please", "sorry", "okay", "fine", "good", "night", "morning", "later", "where", "what", "why", "when", "come", "going", "time", "love", "really", "just", "but", "and", "you", "are", "is", "not"}
 _ASSAMESE_ROMAN = {"ki", "kora", "korisa", "koriso", "kene", "bhal", "bhalke", "ase", "aase", "moi", "tumi", "apuni", "nai", "hobo", "korim"}
 _SENSITIVE = ("password", "passwd", "otp", "cvv", "bank account", "account number", "upi id", "medical report", "prescription", "diagnosis")
 _EMAIL = re.compile(r"\\b[\\w.+-]+@[\\w.-]+\\.\\w+\\b")
@@ -107,7 +108,11 @@ def infer_style_profile(messages: tuple[ConversationMessage, ...]) -> dict[str, 
     else:
         language = "mixed_or_insufficient_evidence"
         script = "mixed_or_unknown"
-    code_switching = "likely" if sum(bool(re.search(r"[\\u0980-\\u09FF]", m.text)) for m in examples) and latin else "possible" if language in {"hinglish", "english_or_romanised_regional"} else "not_detected"
+    english_markers = sum(counts[word] for word in _ENGLISH_MARKERS)
+    regional_tokens = roman_bengali + roman_assamese + hinglish
+    script_switch = any(re.search(r"[\\u0980-\\u09FF]", m.text) for m in examples) and latin
+    roman_switch = regional_tokens >= 2 and english_markers >= 1
+    code_switching = "likely" if script_switch or roman_switch else "possible" if language in {"hinglish", "english_or_romanised_regional"} else "not_detected"
     tone = "playful" if playful_messages >= 2 else "friendly_or_neutral"
     humour = "repeated_examples" if playful_messages >= 2 else "not_established"
     emoji_usage = "frequent" if emoji_messages / len(examples) >= 0.5 else "occasional" if emoji_messages else "not_observed"
