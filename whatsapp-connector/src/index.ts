@@ -1,8 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { randomBytes } from 'node:crypto';
-import { chmod, mkdir, readFile, writeFile, stat } from 'node:fs/promises';
+import { createHash, randomBytes } from 'node:crypto';
+import { chmod, mkdir, readFile, writeFile, stat, rm } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
-import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
@@ -37,7 +36,7 @@ function localMinuteOfDay(date = new Date()): number {
   return Number(values.hour) * 60 + Number(values.minute);
 }
 function parseClock(value: string): number {
-  if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(value)) throw new Error('Schedule times must use HH:MM.');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new Error('Schedule times must use HH:MM.');
   const [hour, minute] = value.split(':').map(Number);
   return hour * 60 + minute;
 }
@@ -63,6 +62,7 @@ try {
 
 const db = new Database(path.join(dataDir, 'whatsapp.sqlite3'));
 db.pragma('journal_mode = WAL');
+db.pragma('foreign_keys = ON');
 db.exec([
   'CREATE TABLE IF NOT EXISTS contacts (jid TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT "", notify TEXT NOT NULL DEFAULT "", verified_name TEXT NOT NULL DEFAULT "", updated_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT "", is_group INTEGER NOT NULL, last_message_at INTEGER, updated_at TEXT NOT NULL)',
@@ -86,16 +86,11 @@ function saveMessage(m: WAMessage, source: string) {
   const id = m.key.id;
   if (!jid || !id || !m.message) return;
   const node = m.message as Record<string, any>;
-  let kind = 'text';
+  const mediaType = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'].find(key => node[key]);
+  let kind = mediaType ? mediaType.replace('Message', '') : 'text';
   let body = typeof node.conversation === 'string' ? node.conversation : (node.extendedTextMessage?.text ?? '');
-  if (!body) {
-    for (const k of ['imageMessage', 'videoMessage', 'documentMessage']) {
-      if (node[k]?.caption) { kind = k.replace('Message', ''); body = node[k].caption; break; }
-    }
-  }
-  if (!body && node.audioMessage) kind = 'audio';
-  if (!body && node.stickerMessage) kind = 'sticker';
-  if (!body && kind === 'text') return;
+  if (!body && mediaType) body = node[mediaType]?.caption ?? '';
+  if (!body && !mediaType) return;
   const fromMe = m.key.fromMe === true;
   const ts = Number(m.messageTimestamp ?? Math.floor(Date.now() / 1000));
   const now = new Date().toISOString();
@@ -116,6 +111,8 @@ async function downloadIncomingMedia(message: WAMessage) {
   const id = message.key.id;
   if (!id) return;
   const messageKey = jid + ':' + id + ':0';
+  const candidate = db.prepare('SELECT enabled FROM candidates WHERE jid=?').get(jid) as { enabled: number } | undefined;
+  if (!candidate || candidate.enabled !== 1) return;
   const node = message.message as Record<string, any> | undefined;
   if (!node) return;
   const mediaKeys = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'];
