@@ -14,14 +14,16 @@ def otp_store(tmp_path):
 
 def test_otp_is_single_use_and_database_stores_only_hashes(otp_store):
     issued = otp_store.issue("account-1", "user@example.test")
-    assert otp_store.verify(issued["challenge_token"], issued["code"]) == "account-1"
-    assert otp_store.verify(issued["challenge_token"], issued["code"]) is None
     with sqlite3.connect(otp_store.database_path) as db:
         stored = " ".join(str(value) for row in db.execute(
             "SELECT * FROM email_otp_challenges"
         ) for value in row)
     assert issued["code"] not in stored
     assert issued["challenge_token"] not in stored
+    assert otp_store.verify(issued["challenge_token"], issued["code"]) == "account-1"
+    assert otp_store.verify(issued["challenge_token"], issued["code"]) is None
+    with sqlite3.connect(otp_store.database_path) as db:
+        assert db.execute("SELECT COUNT(*) FROM email_otp_challenges").fetchone()[0] == 0
 
 
 def test_otp_resend_cooldown(otp_store):

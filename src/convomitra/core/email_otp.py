@@ -12,6 +12,8 @@ import secrets
 import smtplib
 import sqlite3
 import ssl
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from pathlib import Path
@@ -38,7 +40,7 @@ class EmailOtpStore:
         self.pepper = pepper or os.environ.get("CONVOMITRA_OTP_PEPPER", "")
         if len(self.pepper) < 32:
             raise RuntimeError("CONVOMITRA_OTP_PEPPER must contain at least 32 characters.")
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute(
                 """CREATE TABLE IF NOT EXISTS email_otp_challenges (
                     account_id TEXT PRIMARY KEY,
@@ -51,10 +53,15 @@ class EmailOtpStore:
                 )"""
             )
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
         db = sqlite3.connect(self.database_path, timeout=10)
         db.execute("PRAGMA busy_timeout = 10000")
-        return db
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     def issue(
         self,
@@ -69,7 +76,7 @@ class EmailOtpStore:
         if not 60 <= lifetime_seconds <= 600:
             raise ValueError("OTP lifetime must be between one and ten minutes.")
         now = _now()
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute("BEGIN IMMEDIATE")
             previous = db.execute(
                 "SELECT created_at FROM email_otp_challenges WHERE account_id = ?",
@@ -102,7 +109,7 @@ class EmailOtpStore:
             self.pepper.encode(), (code if valid_shape else "000000").encode("ascii"),
             hashlib.sha256,
         ).hexdigest()
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
                 """SELECT account_id, code_hash, expires_at, attempts
@@ -131,7 +138,7 @@ class EmailOtpStore:
     def cancel(self, challenge_token: str) -> bool:
         if not isinstance(challenge_token, str) or not challenge_token:
             return False
-        with self._connect() as db:
+        with self._connection() as db:
             cursor = db.execute(
                 "DELETE FROM email_otp_challenges WHERE challenge_hash = ?",
                 (_hash(challenge_token),),
