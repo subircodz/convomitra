@@ -5,6 +5,8 @@ SMTP client, with no paid service SDK or third-party dependency.
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 import hashlib
 import hmac
 import os
@@ -12,8 +14,6 @@ import secrets
 import smtplib
 import sqlite3
 import ssl
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from pathlib import Path
