@@ -348,7 +348,6 @@ class AccountStore:
             ).fetchall()
         return [dict(row) for row in rows]
 
-
     def list_accounts_for_bootstrap(self) -> list[dict[str, Any]]:
         """Return minimal account records for trusted local bootstrap orchestration."""
         with self._connection() as connection:

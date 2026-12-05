@@ -90,6 +90,8 @@ except OSError:
     pass
 
 ACCOUNTS = AccountStore(ACCOUNT_DB, max_accounts=4, session_lifetime_seconds=SESSION_SECONDS)
+
+
 def _load_otp_pepper() -> str:
     configured = os.environ.get("CONVOMITRA_OTP_PEPPER", "")
     if len(configured) >= 32:
