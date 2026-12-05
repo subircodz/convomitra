@@ -11,10 +11,11 @@ import os
 import re
 import secrets
 import sqlite3
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 _PASSWORD_ITERATIONS = 600_000
 _USERNAME = re.compile(r"^[a-zA-Z0-9_.-]{3,32}$")
