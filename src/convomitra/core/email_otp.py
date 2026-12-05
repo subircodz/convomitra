@@ -87,6 +87,8 @@ class EmailOtpStore:
             raise ValueError("An account and valid email address are required.")
         if not 60 <= lifetime_seconds <= 600:
             raise ValueError("OTP lifetime must be between one and ten minutes.")
+        if not 30 <= resend_cooldown_seconds <= 600:
+            raise ValueError("OTP resend cooldown must be between 30 and 600 seconds.")
         now = _now()
         with self._connection() as db:
             db.execute("BEGIN IMMEDIATE")
