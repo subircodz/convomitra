@@ -39,6 +39,7 @@ CONNECTOR_URL = os.environ.get("CONVOMITRA_CONNECTOR_URL", "http://127.0.0.1:876
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("CONVOMITRA_DASHBOARD_PORT", "8780"))
 HTML_PATH = Path(__file__).with_name("dashboard.html")
+FAVICON_PATH = Path(__file__).with_name("favicon.svg")
 _LIVE_DRAFT_LOCK = threading.Lock()
 
 
@@ -232,6 +233,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return value
 
     def do_GET(self) -> None:
+        if self.path == "/favicon.svg":
+            try:
+                body = FAVICON_PATH.read_bytes()
+            except OSError:
+                return self._json(404, {"error": "Favicon not found."})
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path == "/" or self.path == "/index.html":
             try:
                 body = HTML_PATH.read_bytes()
