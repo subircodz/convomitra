@@ -75,7 +75,7 @@ OIDC_PROVIDERS = {
         name="google",
         issuer="https://accounts.google.com",
         authorization_endpoint="https://accounts.google.com/o/oauth2/v2/auth",
-        token_endpoint=GOOGLE_OIDC.token_endpoint,
+        token_endpoint="https://oauth2.googleapis.com/token",
         tokeninfo_endpoint="https://oauth2.googleapis.com/tokeninfo",
     ),
 }
