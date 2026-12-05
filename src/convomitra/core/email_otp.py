@@ -10,6 +10,7 @@ from contextlib import contextmanager
 import hashlib
 import hmac
 import os
+import re
 import secrets
 import smtplib
 import sqlite3
@@ -52,6 +53,12 @@ class EmailOtpStore:
                     attempts INTEGER NOT NULL DEFAULT 0
                 )"""
             )
+            db.execute(
+                """CREATE TABLE IF NOT EXISTS email_otp_rate_limits (
+                    account_id TEXT PRIMARY KEY,
+                    last_issued_at TEXT NOT NULL
+                )"""
+            )
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
@@ -71,7 +78,12 @@ class EmailOtpStore:
         lifetime_seconds: int = 300,
         resend_cooldown_seconds: int = 60,
     ) -> dict[str, str]:
-        if not account_id or not isinstance(email, str) or "@" not in email:
+        if (
+            not account_id
+            or not isinstance(email, str)
+            or not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email.strip())
+            or len(email) > 254
+        ):
             raise ValueError("An account and valid email address are required.")
         if not 60 <= lifetime_seconds <= 600:
             raise ValueError("OTP lifetime must be between one and ten minutes.")
@@ -79,7 +91,7 @@ class EmailOtpStore:
         with self._connection() as db:
             db.execute("BEGIN IMMEDIATE")
             previous = db.execute(
-                "SELECT created_at FROM email_otp_challenges WHERE account_id = ?",
+                "SELECT last_issued_at FROM email_otp_rate_limits WHERE account_id = ?",
                 (account_id,),
             ).fetchone()
             if previous:
@@ -92,6 +104,11 @@ class EmailOtpStore:
                 self.pepper.encode(), code.encode("ascii"), hashlib.sha256
             ).hexdigest()
             expires = now + timedelta(seconds=lifetime_seconds)
+            db.execute(
+                """INSERT OR REPLACE INTO email_otp_rate_limits
+                   (account_id, last_issued_at) VALUES (?, ?)""",
+                (account_id, _iso(now)),
+            )
             db.execute(
                 """INSERT OR REPLACE INTO email_otp_challenges
                    (account_id, email, challenge_hash, code_hash, created_at, expires_at, attempts)
@@ -106,7 +123,8 @@ class EmailOtpStore:
             return None
         valid_shape = isinstance(code, str) and len(code) == 6 and code.isascii() and code.isdigit()
         candidate = hmac.new(
-            self.pepper.encode(), (code if valid_shape else "000000").encode("ascii"),
+            self.pepper.encode(),
+            (code if valid_shape else secrets.token_hex(16)).encode("ascii"),
             hashlib.sha256,
         ).hexdigest()
         with self._connection() as db:
