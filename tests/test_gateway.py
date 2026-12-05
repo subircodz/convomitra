@@ -165,3 +165,24 @@ def test_gateway_requires_session_and_csrf_for_invites(tmp_path, monkeypatch):
         server.shutdown()
         server.server_close()
         thread.join(timeout=3)
+
+
+def test_edge_proxy_secret_and_forwarded_origin(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    gateway = _gateway(tmp_path, monkeypatch)
+    secret = "edge-secret-" + "x" * 48
+    monkeypatch.setattr(gateway, "EDGE_PROXY_SECRET", secret)
+    handler = SimpleNamespace(headers={
+        "X-Convomitra-Proxy-Token": secret,
+        "X-Forwarded-Host": "convomitra-portal.pages.dev",
+        "X-Forwarded-Proto": "https",
+        "Host": "random.trycloudflare.com",
+        "Origin": "https://convomitra-portal.pages.dev",
+    })
+    assert gateway._edge_allowed(handler)
+    assert gateway._same_origin(handler)
+    handler.headers["X-Convomitra-Proxy-Token"] = "wrong"
+    assert not gateway._edge_allowed(handler)
+    handler.headers["Origin"] = "https://attacker.example"
+    assert not gateway._same_origin(handler)

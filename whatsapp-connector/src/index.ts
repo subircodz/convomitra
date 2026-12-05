@@ -507,7 +507,9 @@ async function connect() {
       console.log('Scan this QR using WhatsApp > Linked Devices > Link a Device:');
       qrcode.generate(update.qr, { small: true }, output => {
         pairingQr = output;
-        console.log(output);
+        if (process.env.CONVOMITRA_SUPPRESS_QR_LOG !== 'true') {
+          console.log(output);
+        }
       });
     }
     if (update.connection === 'connecting' && !pairingQr) {

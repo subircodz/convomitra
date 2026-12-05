@@ -270,6 +270,7 @@ class TenantRuntime:
                 "CONVOMITRA_DASHBOARD_URL": f"http://127.0.0.1:{self.dashboard_port}",
                 "CONVOMITRA_ENABLE_OUTBOUND_DISPATCH": "false",
                 "CONVOMITRA_MAX_NIGHTLY_CONTACTS": "5",
+                "CONVOMITRA_SUPPRESS_QR_LOG": "true",
             })
             npm = shutil.which("npm")
             if not npm:
@@ -610,7 +611,8 @@ class GatewayHandler(BaseHTTPRequestHandler):
     server_version = "CONVOMITRA-Gateway/1.0"
 
     def log_message(self, fmt: str, *args: Any) -> None:
-        print("gateway:", fmt % args, flush=True)
+        safe_path = urllib.parse.urlsplit(self.path).path
+        print(f"gateway: {self.command} {safe_path} {self.protocol_version}", flush=True)
 
     def do_GET(self) -> None:
         if not _edge_allowed(self):
@@ -918,6 +920,12 @@ def _proxy_html(handler: BaseHTTPRequestHandler, url: str) -> None:
 
 
 def main() -> None:
+    if PUBLIC_BASE_URL:
+        parsed_public_url = urllib.parse.urlsplit(PUBLIC_BASE_URL)
+        if parsed_public_url.scheme != "https" or not parsed_public_url.netloc:
+            raise RuntimeError("CONVOMITRA_PUBLIC_BASE_URL must be an HTTPS origin.")
+        if len(EDGE_PROXY_SECRET) < 32:
+            raise RuntimeError("Set CONVOMITRA_EDGE_PROXY_SECRET to a random value of at least 32 characters.")
     if not ACCOUNTS.list_accounts_for_bootstrap():
         username = os.environ.get("CONVOMITRA_BOOTSTRAP_USERNAME", "")
         password = os.environ.get("CONVOMITRA_BOOTSTRAP_PASSWORD", "")

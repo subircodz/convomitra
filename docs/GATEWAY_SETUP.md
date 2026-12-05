@@ -53,12 +53,16 @@ CONVOMITRA_BOOTSTRAP_USERNAME=choose-an-admin-username
 CONVOMITRA_BOOTSTRAP_PASSWORD=use-a-unique-password-of-at-least-12-characters
 CONVOMITRA_GATEWAY_PORT=8080
 CONVOMITRA_COOKIE_SECURE=true
-CONVOMITRA_EDGE_PROXY_SECRET=the-same-random-secret-used-by-cloudflare-pages
+CONVOMITRA_EDGE_PROXY_SECRET=paste-a-64-character-random-hex-secret-here
 ```
 
+Generate the edge secret with `openssl rand -hex 32` and use that same value
+for `CONVOMITRA_EDGE_PROXY_SECRET` and the Cloudflare Pages `PROXY_SECRET`.
 The gateway creates a private OTP pepper at
 `~/.local/share/convomitra/gateway/otp-pepper`. Back up that file securely.
-Do not delete it after accounts have been created.
+Do not delete it after accounts have been created. After the first successful
+administrator bootstrap, remove `CONVOMITRA_BOOTSTRAP_PASSWORD` from the env
+file and restart the gateway; the stored administrator account remains.
 
 ## 3. Configure email verification
 
@@ -143,7 +147,9 @@ The included Pages Worker securely proxies authentication and workspace
 requests to your local gateway. The Pages site is the stable public address;
 the Quick Tunnel is only the temporary path back to your Parrot machine.
 
-Create the Pages project and deploy from the repository:
+Create the Pages project and deploy from the repository. If the project name
+`convomitra-portal` is already taken, choose another unique name and update the
+`pages.dev` URL in `CONVOMITRA_PUBLIC_BASE_URL` and the Google redirect URI:
 
 ```bash
 cd ~/convomitra/cloudflare/pages
@@ -199,7 +205,9 @@ and displays the requested message:
 The initial limit is four accounts total: one administrator and three invited
 members. Disabling a member revokes their sessions and stops their managed
 runtime. Their private tenant files are retained; disabling does not delete
-WhatsApp history or credentials.
+WhatsApp history or credentials. Per-member connector and dashboard logs are
+kept privately in that user's tenant directory. Pairing QR output is not
+written to those logs.
 
 ## 9. Verification before inviting anyone
 
