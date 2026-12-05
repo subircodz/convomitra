@@ -181,6 +181,22 @@ class AccountStore:
             )
         return {"token": raw_token, "expires_at": _iso(expires)}
 
+    def revoke_invitation(self, admin_account_id: str, invitation_token: str) -> bool:
+        """Revoke an unused invitation before it is redeemed."""
+        if not isinstance(invitation_token, str) or not invitation_token:
+            return False
+        with self._connection() as connection:
+            admin = connection.execute(
+                "SELECT role, status FROM accounts WHERE id = ?", (admin_account_id,)
+            ).fetchone()
+            if not admin or admin["role"] != "admin" or admin["status"] != "active":
+                raise PermissionError("An active administrator is required.")
+            cursor = connection.execute(
+                "DELETE FROM invitations WHERE token_hash = ? AND used_at IS NULL",
+                (_token_hash(invitation_token),),
+            )
+        return cursor.rowcount == 1
+
     def register(self, invitation_token: str, username: str, password: str) -> dict[str, str]:
         """Redeem a valid invitation once and create a member account."""
         username = self._validate_username(username)
@@ -226,10 +242,13 @@ class AccountStore:
                    FROM accounts WHERE username = ? COLLATE NOCASE""",
                 (name,),
             ).fetchone()
-        if not row or row["status"] != "active":
-            _password_hash(supplied[:256] or "invalid-password")
+        if len(supplied) > 256:
+            _password_hash("invalid-password")
             return None
-        _, candidate = _password_hash(supplied[:256], bytes.fromhex(row["password_salt"]))
+        if not row or row["status"] != "active":
+            _password_hash(supplied or "invalid-password")
+            return None
+        _, candidate = _password_hash(supplied, bytes.fromhex(row["password_salt"]))
         if not hmac.compare_digest(candidate, row["password_hash"]):
             return None
         return {"id": row["id"], "username": row["username"], "role": row["role"]}
