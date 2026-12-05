@@ -18,6 +18,7 @@ dependencies = [
 
 [project.scripts]
 convomitra-dashboard = "convomitra.dashboard:main"
+convomitra-gateway = "convomitra.gateway:main"
 
 [project.optional-dependencies]
 dev = [
@@ -29,7 +30,7 @@ dev = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-convomitra = ["dashboard.html", "favicon.svg"]
+convomitra = ["dashboard.html", "gateway.html", "favicon.svg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

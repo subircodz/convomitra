@@ -77,3 +77,16 @@ The account persistence foundation is implemented in
 `src/convomitra/core/accounts.py` with unit tests in `tests/test_accounts.py`.
 It is not yet connected to the HTTP dashboard or tenant runtime supervisor.
 Do not expose the dashboard publicly until delivery gates 2-8 are complete.
+
+
+## Gateway implementation status
+
+The invite-only gateway is implemented in `src/convomitra/gateway.py` and is launched with `convomitra-gateway`. It provides password login, invitation redemption, email OTP verification, optional Google OIDC sign-in, session cookies, CSRF and Origin checks for authenticated mutations, basic in-memory rate limits, administrator invitation/account controls, and an authenticated proxy to workspaces.
+
+The owner/admin account proxies to the existing single-user dashboard at `127.0.0.1:8780`. Invited member accounts receive a separate application database, connector database/media/auth directory, connector token, dashboard process and connector process. Member connector outbound dispatch is disabled by default. Child tenant processes do not inherit the owner's NVIDIA or SMTP secrets and do not load the project `.env` file.
+
+Google sign-in is Google-first and uses an adapter boundary for future OIDC providers. It is not available until Google client credentials and a public base URL are configured. Members must verify an email address during invitation redemption; the owner can link a verified email from the administrator screen. Email OTP requires SMTP configuration. The OTP pepper is stored in a private gateway data file unless explicitly supplied through the environment.
+
+This is an implementation milestone, not production certification. The in-process supervisor has not yet been validated against host crashes, concurrent gateway restarts, or a real second WhatsApp pairing. The owner workspace intentionally remains on existing data paths; no owner database, WhatsApp session, automation setting, schedule or approval was migrated or changed.
+
+Do not expose the gateway publicly until CI and local host integration checks pass. Expose only gateway port 8080 through a tunnel. Never expose tenant dashboard or connector ports directly. Complete real two-account negative tests and restart recovery before inviting other people.

@@ -347,3 +347,12 @@ class AccountStore:
                    FROM accounts ORDER BY created_at, username"""
             ).fetchall()
         return [dict(row) for row in rows]
+
+
+    def list_accounts_for_bootstrap(self) -> list[dict[str, Any]]:
+        """Return minimal account records for trusted local bootstrap orchestration."""
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT id, username, role, status, created_at FROM accounts ORDER BY created_at"
+            ).fetchall()
+        return [dict(row) for row in rows]
