@@ -81,7 +81,7 @@ class EmailOtpStore:
         if (
             not account_id
             or not isinstance(email, str)
-            or not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email.strip())
+            or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email.strip())
             or len(email) > 254
         ):
             raise ValueError("An account and valid email address are required.")
