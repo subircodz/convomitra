@@ -90,3 +90,20 @@ Google sign-in is Google-first and uses an adapter boundary for future OIDC prov
 This is an implementation milestone, not production certification. The in-process supervisor has not yet been validated against host crashes, concurrent gateway restarts, or a real second WhatsApp pairing. The owner workspace intentionally remains on existing data paths; no owner database, WhatsApp session, automation setting, schedule or approval was migrated or changed.
 
 Do not expose the gateway publicly until CI and local host integration checks pass. Expose only gateway port 8080 through a tunnel. Never expose tenant dashboard or connector ports directly. Complete real two-account negative tests and restart recovery before inviting other people.
+
+
+## Public portal and offline fallback
+
+The free Cloudflare Pages site in `cloudflare/pages` serves the static login
+portal independently of the Parrot host. Its Pages Worker proxies only the
+login/API/workspace routes to the gateway and adds a shared edge secret. Keep
+`CONVOMITRA_EDGE_PROXY_SECRET` private on the gateway and set the same value
+as the Pages `PROXY_SECRET` secret. The worker forwards the Pages hostname and
+HTTPS scheme so CSRF Origin checks and Google OAuth redirects use the stable
+`pages.dev` origin. If the backend is unreachable, the static page remains
+available and shows the configured offline message.
+
+The temporary Quick Tunnel URL is stored as the Pages `BACKEND_ORIGIN` secret.
+It changes when a Quick Tunnel restarts, so update that secret after each
+restart. The `pages.dev` frontend hostname remains stable and does not require
+a purchased domain.

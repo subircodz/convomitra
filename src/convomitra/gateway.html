@@ -74,7 +74,7 @@ footer{text-align:center;color:#7890a5;font-size:12px;margin-top:22px}.dashboard
 </main>
 <footer>Developed by Subir Sutradhar</footer>
 <script>
-const AUTHENTICATED={{AUTHENTICATED}}, INITIAL_USER={{USERNAME}}, INITIAL_ROLE={{ROLE}};
+const AUTHENTICATED=false, INITIAL_USER="", INITIAL_ROLE="";
 const $=id=>document.getElementById(id);let registerChallenge='',loginChallenge='';
 function status(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error)}
 function show(view){['loginView','registerView','loginOtpView'].forEach(id=>$(id).classList.toggle('hidden',id!==view));$('loginTab').classList.toggle('active',view==='loginView');$('registerTab').classList.toggle('active',view==='registerView');status('')}
@@ -83,6 +83,7 @@ async function api(path,data){const response=await fetch(path,{method:'POST',cre
 function enter(user,role){$('auth').classList.add('hidden');$('workspace').classList.remove('hidden');$('welcome').textContent='Hello, '+user;$('adminPanel').classList.toggle('hidden',role!=='admin');checkApp();if(role==='admin')loadAccounts()}
 async function checkApp(){try{const r=await fetch('/app',{credentials:'same-origin'});$('offline').classList.toggle('hidden',r.ok);$('openApp').classList.toggle('hidden',!r.ok)}catch{$('offline').classList.remove('hidden');$('openApp').classList.add('hidden')}}
 if(AUTHENTICATED)enter(INITIAL_USER,INITIAL_ROLE);
+else fetch('/api/me',{credentials:'same-origin'}).then(async response=>{if(!response.ok)throw new Error('offline');const user=await response.json();enter(user.username,user.role)}).catch(()=>status('CONVOMITRA is currently offline. Please contact Subir to turn on the server.',true));
 $('loginTab').onclick=()=>show('loginView');$('registerTab').onclick=()=>show('registerView');
 $('loginForm').onsubmit=async e=>{e.preventDefault();status('Signing in…');try{const r=await api('/api/login',{username:$('username').value,password:$('password').value});if(r.otp_required){loginChallenge=r.challenge_token;show('loginOtpView');status('A verification code has been sent.')}else location.reload()}catch(err){status(err.message,true)}};
 $('loginOtpForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/login/verify',{challenge_token:loginChallenge,code:$('loginOtp').value});location.reload()}catch(err){status(err.message,true)}};

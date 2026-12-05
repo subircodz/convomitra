@@ -53,6 +53,7 @@ CONVOMITRA_BOOTSTRAP_USERNAME=choose-an-admin-username
 CONVOMITRA_BOOTSTRAP_PASSWORD=use-a-unique-password-of-at-least-12-characters
 CONVOMITRA_GATEWAY_PORT=8080
 CONVOMITRA_COOKIE_SECURE=true
+CONVOMITRA_EDGE_PROXY_SECRET=the-same-random-secret-used-by-cloudflare-pages
 ```
 
 The gateway creates a private OTP pepper at
@@ -80,15 +81,16 @@ link a verified email later from the admin page.
 
 ## 4. Optional Google sign-in
 
-Create a Google OAuth 2.0 Web application client and configure its exact
-authorized redirect URI as:
+Deploy the included Cloudflare Pages portal first. It uses the free, stable
+`pages.dev` hostname, so no purchased domain is needed. Create a Google OAuth
+2.0 Web application client and configure its exact authorized redirect URI as:
 
-`https://YOUR-STABLE-HOST/auth/google/callback`
+`https://convomitra-portal.pages.dev/auth/google/callback`
 
 Then add:
 
 ```dotenv
-CONVOMITRA_PUBLIC_BASE_URL=https://YOUR-STABLE-HOST
+CONVOMITRA_PUBLIC_BASE_URL=https://convomitra-portal.pages.dev
 CONVOMITRA_GOOGLE_CLIENT_ID=your-client-id
 CONVOMITRA_GOOGLE_CLIENT_SECRET=your-client-secret
 ```
@@ -134,24 +136,56 @@ systemctl --user status convomitra-dashboard.service convomitra-gateway.service
 The gateway is available locally at `http://127.0.0.1:8080`. Only the gateway
 should be exposed through a tunnel.
 
-## 6. Temporary free public access
+## 6. Deploy the free Cloudflare Pages portal
 
-For a temporary test URL, run:
+The static portal stays online even when your Parrot machine is turned off.
+The included Pages Worker securely proxies authentication and workspace
+requests to your local gateway. The Pages site is the stable public address;
+the Quick Tunnel is only the temporary path back to your Parrot machine.
+
+Create the Pages project and deploy from the repository:
+
+```bash
+cd ~/convomitra/cloudflare/pages
+npx wrangler login
+npx wrangler pages project create convomitra-portal
+npx wrangler pages secret put PROXY_SECRET --project-name convomitra-portal
+npx wrangler pages deploy public --project-name convomitra-portal
+```
+
+When prompted for `PROXY_SECRET`, enter exactly the same value configured as
+`CONVOMITRA_EDGE_PROXY_SECRET` in `.gateway.env`. Never put this secret in
+the public HTML or commit it. The Worker rejects requests without it.
+
+## 7. Connect the Pages portal to the Parrot host
+
+Start a free temporary Cloudflare Quick Tunnel:
 
 ```bash
 cloudflared tunnel --url http://127.0.0.1:8080
 ```
 
-Open the HTTPS URL printed by cloudflared. The hostname changes when the Quick
-Tunnel is restarted. Keep the Parrot machine, internet connection, gateway,
-owner dashboard, owner connector and tunnel running.
+Copy the HTTPS URL printed by cloudflared, then configure it as the Pages
+project's `BACKEND_ORIGIN` secret:
 
-When the Parrot host is offline, the public tunnel cannot reach it. The portal
-shows the requested message:
+```bash
+npx wrangler pages secret put BACKEND_ORIGIN --project-name convomitra-portal
+```
+
+Enter the Quick Tunnel URL without a trailing slash, for example
+`https://random-words.trycloudflare.com`. The Quick Tunnel hostname changes
+when restarted, so update this secret whenever you start a new Quick Tunnel.
+The public portal URL remains `https://convomitra-portal.pages.dev`.
+
+Keep the Parrot machine, internet connection, gateway, owner dashboard, owner
+connector and tunnel running whenever you want CONVOMITRA to be usable.
+
+When the Parrot host is offline, Cloudflare Pages still serves the login page
+and displays the requested message:
 
 > CONVOMITRA is currently offline. Please contact Subir to turn on the server.
 
-## 7. First account and invitations
+## 8. First account and invitations
 
 1. Sign in with the bootstrap administrator username and password.
 2. Link and verify an email if Google sign-in is configured.
@@ -167,7 +201,7 @@ members. Disabling a member revokes their sessions and stops their managed
 runtime. Their private tenant files are retained; disabling does not delete
 WhatsApp history or credentials.
 
-## 8. Verification before inviting anyone
+## 9. Verification before inviting anyone
 
 Run the automated checks:
 

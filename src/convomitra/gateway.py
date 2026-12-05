@@ -51,6 +51,7 @@ CSRF_COOKIE = "convomitra_csrf"
 SESSION_SECONDS = 12 * 60 * 60
 LEGACY_DASHBOARD_URL = os.environ.get("CONVOMITRA_OWNER_DASHBOARD_URL", "http://127.0.0.1:8780")
 PUBLIC_BASE_URL = os.environ.get("CONVOMITRA_PUBLIC_BASE_URL", "").rstrip("/")
+EDGE_PROXY_SECRET = os.environ.get("CONVOMITRA_EDGE_PROXY_SECRET", "")
 GOOGLE_CLIENT_ID = os.environ.get("CONVOMITRA_GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.environ.get("CONVOMITRA_GOOGLE_CLIENT_SECRET", "")
 SMTP_READY = all(os.environ.get(k) for k in (
@@ -277,12 +278,14 @@ class TenantRuntime:
             if not connector_package.is_dir():
                 raise RuntimeError("WhatsApp connector dependencies are missing. Run npm install first.")
             if not self._alive(self.connector_process):
-                self.connector_process = subprocess.Popen(
-                    [npm, "start"], cwd=ROOT / "whatsapp-connector",
-                    env=connector_env, stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    close_fds=True,
-                )
+                log_fd = os.open(self.root / "connector.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+                with os.fdopen(log_fd, "ab", buffering=0) as log_file:
+                    self.connector_process = subprocess.Popen(
+                        [npm, "start"], cwd=ROOT / "whatsapp-connector",
+                        env=connector_env, stdin=subprocess.DEVNULL,
+                        stdout=log_file, stderr=subprocess.STDOUT,
+                        close_fds=True,
+                    )
             token_path = self.connector_dir / "api-token"
             deadline = time.monotonic() + 20
             while time.monotonic() < deadline:
@@ -307,12 +310,14 @@ class TenantRuntime:
                 "CONVOMITRA_DISABLE_PROJECT_DOTENV": "true",
             })
             if not self._alive(self.dashboard_process):
-                self.dashboard_process = subprocess.Popen(
-                    [sys.executable, "-m", "convomitra.dashboard"],
-                    cwd=self.root, env=dashboard_env, stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    close_fds=True,
-                )
+                log_fd = os.open(self.root / "dashboard.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+                with os.fdopen(log_fd, "ab", buffering=0) as log_file:
+                    self.dashboard_process = subprocess.Popen(
+                        [sys.executable, "-m", "convomitra.dashboard"],
+                        cwd=self.root, env=dashboard_env, stdin=subprocess.DEVNULL,
+                        stdout=log_file, stderr=subprocess.STDOUT,
+                        close_fds=True,
+                    )
             deadline = time.monotonic() + 15
             while time.monotonic() < deadline:
                 if self.dashboard_process.poll() is not None:
@@ -534,9 +539,16 @@ def _same_origin(handler: BaseHTTPRequestHandler) -> bool:
         return False
     default_proto = "http" if os.environ.get("CONVOMITRA_COOKIE_SECURE", "true").lower() == "false" else "https"
     forwarded_proto = handler.headers.get("X-Forwarded-Proto", default_proto).split(",")[0].strip()
-    host = handler.headers.get("Host", "")
+    host = handler.headers.get("X-Forwarded-Host", handler.headers.get("Host", ""))
     expected = f"{forwarded_proto}://{host}"
     return hmac.compare_digest(origin.rstrip("/"), expected.rstrip("/"))
+
+
+def _edge_allowed(handler: BaseHTTPRequestHandler) -> bool:
+    if not EDGE_PROXY_SECRET:
+        return True
+    supplied = handler.headers.get("X-Convomitra-Proxy-Token", "")
+    return hmac.compare_digest(supplied, EDGE_PROXY_SECRET)
 
 
 def _csrf_ok(handler: BaseHTTPRequestHandler, session_token: str) -> bool:
@@ -591,7 +603,7 @@ def _proxy(handler: BaseHTTPRequestHandler, runtime_url: str) -> None:
         handler.end_headers()
         handler.wfile.write(result)
     except (OSError, urllib.error.URLError, TimeoutError):
-        _json(handler, 503, {"error": "Your CONVOMITRA workspace is starting or unavailable."})
+        _json(handler, 503, {"error": "CONVOMITRA is currently offline. Please contact Subir to turn on the server."})
 
 
 class GatewayHandler(BaseHTTPRequestHandler):
@@ -601,6 +613,8 @@ class GatewayHandler(BaseHTTPRequestHandler):
         print("gateway:", fmt % args, flush=True)
 
     def do_GET(self) -> None:
+        if not _edge_allowed(self):
+            return _json(self, 403, {"error": "Gateway proxy authentication failed."})
         if self.path == "/favicon.svg":
             favicon = ROOT / "src/convomitra/favicon.svg"
             if not favicon.is_file():
@@ -669,14 +683,6 @@ class GatewayHandler(BaseHTTPRequestHandler):
 
     def _portal(self, authenticated: dict[str, str] | None = None) -> None:
         html = (ROOT / "src/convomitra/gateway.html").read_text(encoding="utf-8")
-        if authenticated:
-            html = html.replace("{{AUTHENTICATED}}", "true")
-            html = html.replace("{{USERNAME}}", json.dumps(authenticated["username"]))
-            html = html.replace("{{ROLE}}", json.dumps(authenticated["role"]))
-        else:
-            html = html.replace("{{AUTHENTICATED}}", "false")
-            html = html.replace("{{USERNAME}}", '""')
-            html = html.replace("{{ROLE}}", '""')
         body = html.encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -698,6 +704,8 @@ class GatewayHandler(BaseHTTPRequestHandler):
         return account
 
     def do_POST(self) -> None:
+        if not _edge_allowed(self):
+            return _json(self, 403, {"error": "Gateway proxy authentication failed."})
         ip = self.client_address[0]
         try:
             if self.path in {"/api/register/start", "/api/register/complete", "/api/login", "/api/login/verify"} and not _same_origin(self):
