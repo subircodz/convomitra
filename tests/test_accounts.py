@@ -37,6 +37,15 @@ def test_invitation_requires_active_admin(store):
         store.create_invitation("not-an-admin")
 
 
+def test_admin_can_revoke_unused_invitation(store):
+    owner = bootstrap(store)
+    invitation = store.create_invitation(owner["id"])
+    assert store.revoke_invitation(owner["id"], invitation["token"])
+    assert not store.revoke_invitation(owner["id"], invitation["token"])
+    with pytest.raises(ValueError, match="invalid, expired or already used"):
+        store.register(invitation["token"], "guest", "guest-password-long")
+
+
 def test_expired_invitation_is_rejected(store):
     owner = bootstrap(store)
     invitation = store.create_invitation(owner["id"], expires_in_seconds=60)
@@ -65,6 +74,7 @@ def test_account_and_pending_invitation_limit(store):
 def test_password_authentication_and_session_csrf(store):
     owner = bootstrap(store)
     assert store.authenticate_password("owner", "wrong-password-long") is None
+    assert store.authenticate_password("owner", "owner-password-long" + "x" * 300) is None
     account = store.authenticate_password("OWNER", "owner-password-long")
     assert account and account["id"] == owner["id"]
 
