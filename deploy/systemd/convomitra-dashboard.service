@@ -1,0 +1,19 @@
+[Unit]
+Description=CONVOMITRA owner dashboard
+After=network-online.target convomitra-whatsapp.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/convomitra
+EnvironmentFile=-%h/convomitra/.env
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+ExecStart=%h/convomitra/.venv/bin/convomitra-dashboard
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

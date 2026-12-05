@@ -62,3 +62,106 @@ def test_child_environment_does_not_inherit_api_secrets(tmp_path, monkeypatch):
     child = gateway._base_environment()
     assert "NVIDIA_API_KEY" not in child
     assert "CONVOMITRA_SMTP_PASSWORD" not in child
+
+
+def test_gateway_requires_session_and_csrf_for_invites(tmp_path, monkeypatch):
+    import http.cookiejar
+    import json
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    gateway = _gateway(tmp_path, monkeypatch)
+    admin = gateway.ACCOUNTS.bootstrap_admin("admin-user", "a-long-test-password-123")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), gateway.GatewayHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    cookie_jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookie_jar))
+    try:
+        for path in ("/api/overview", "/app"):
+            try:
+                opener.open(base + path, timeout=3)
+            except urllib.error.HTTPError as exc:
+                assert exc.code == 401
+            else:
+                raise AssertionError("Unauthenticated requests must be rejected.")
+
+        login = urllib.request.Request(
+            base + "/api/login",
+            data=json.dumps({
+                "username": admin["username"],
+                "password": "a-long-test-password-123",
+            }).encode(),
+            headers={"Content-Type": "application/json", "Origin": base},
+            method="POST",
+        )
+        with opener.open(login, timeout=3) as response:
+            assert response.status == 200
+
+        no_csrf = urllib.request.Request(
+            base + "/api/invitations",
+            data=b"{}",
+            headers={"Content-Type": "application/json", "Origin": base},
+            method="POST",
+        )
+        try:
+            opener.open(no_csrf, timeout=3)
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 403
+        else:
+            raise AssertionError("Mutating requests must require CSRF.")
+
+        csrf_cookie = next(cookie.value for cookie in cookie_jar if cookie.name == "convomitra_csrf")
+        invite = urllib.request.Request(
+            base + "/api/invitations",
+            data=b'{"expires_in_seconds":3600}',
+            headers={
+                "Content-Type": "application/json",
+                "Origin": base,
+                "X-CSRF-Token": csrf_cookie,
+            },
+            method="POST",
+        )
+        with opener.open(invite, timeout=3) as response:
+            result = json.loads(response.read())
+            assert response.status == 201
+            assert result["token"]
+
+        revoke = urllib.request.Request(
+            base + "/api/invitations/revoke",
+            data=json.dumps({"token": result["token"]}).encode(),
+            headers={
+                "Content-Type": "application/json",
+                "Origin": base,
+                "X-CSRF-Token": csrf_cookie,
+            },
+            method="POST",
+        )
+        with opener.open(revoke, timeout=3) as response:
+            assert json.loads(response.read()) == {"revoked": True}
+
+        logout = urllib.request.Request(
+            base + "/api/logout",
+            data=b"{}",
+            headers={
+                "Content-Type": "application/json",
+                "Origin": base,
+                "X-CSRF-Token": csrf_cookie,
+            },
+            method="POST",
+        )
+        with opener.open(logout, timeout=3) as response:
+            assert response.status == 204
+        try:
+            opener.open(base + "/api/accounts", timeout=3)
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 401
+        else:
+            raise AssertionError("A logged-out session must no longer be valid.")
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)

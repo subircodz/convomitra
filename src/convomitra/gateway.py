@@ -785,9 +785,10 @@ class GatewayHandler(BaseHTTPRequestHandler):
                     return _json(self, 401, {"error": "Account is unavailable."})
                 return _session_json(self, account)
             if self.path == "/api/logout":
-                account, token = self._authenticated(mutation=True)
+                account = self._authenticated(mutation=True)
                 if not account:
                     return
+                _, token = _session(self)
                 ACCOUNTS.revoke_session(token)
                 self.send_response(204)
                 self.send_header("Set-Cookie", f"{COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Secure")
@@ -805,6 +806,14 @@ class GatewayHandler(BaseHTTPRequestHandler):
                     account["id"], expires_in_seconds=int(data.get("expires_in_seconds", 86400))
                 )
                 return _json(self, 201, invitation)
+            if self.path == "/api/invitations/revoke":
+                if account["role"] != "admin":
+                    return _json(self, 403, {"error": "Administrator access required."})
+                data = _read_json(self)
+                revoked = ACCOUNTS.revoke_invitation(
+                    account["id"], str(data.get("token", ""))
+                )
+                return _json(self, 200, {"revoked": revoked})
             if self.path == "/api/accounts/email/start":
                 data = _read_json(self)
                 email = str(data.get("email", "")).strip().lower()

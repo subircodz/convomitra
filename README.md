@@ -88,6 +88,20 @@ Automatic delivery requires all relevant gates to pass:
 
 Do not enable automatic delivery until you understand the recipient restrictions, schedule, privacy implications, and risks of unofficial WhatsApp automation. Test with a secondary account first.
 
+## Invite-only multi-user gateway
+
+An experimental invite-only gateway is available on
+`feature/invite-only-multitenant-foundation`. It provides administrator
+bootstrap, single-use invitations, email OTP verification, optional Google
+sign-in, and separate member workspaces. Only the gateway should be exposed
+through a tunnel. The existing owner dashboard and WhatsApp connector remain
+loopback-only.
+
+See [Gateway setup](docs/GATEWAY_SETUP.md) and
+[Multi-user architecture](docs/MULTI_USER_ARCHITECTURE.md) before enabling it.
+The gateway is not yet production-certified: complete the real two-account
+isolation and restart checks in the setup guide before inviting other people.
+
 ## How it works
 
 ```text
