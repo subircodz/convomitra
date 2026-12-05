@@ -9,11 +9,18 @@ import makeWASocket, { Browsers, DisconnectReason, downloadMediaMessage, fetchLa
 import qrcode from 'qrcode-terminal';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const dataDir = path.resolve(here, '../.data');
+// The supervisor supplies a distinct directory and port for every account.
+// Keep the historical path as the single-user development default.
+const defaultDataDir = path.resolve(here, '../.data');
+const dataDir = path.resolve(process.env.CONVOMITRA_CONNECTOR_DATA_DIR ?? defaultDataDir);
 const authDir = path.join(dataDir, 'auth');
 const mediaDir = path.join(dataDir, 'media');
 const tokenPath = path.join(dataDir, 'api-token');
-const port = Number(process.env.CONVOMITRA_CONNECTOR_PORT ?? 8765);
+const configuredPort = Number(process.env.CONVOMITRA_CONNECTOR_PORT ?? 8765);
+if (!Number.isInteger(configuredPort) || configuredPort < 1 || configuredPort > 65535) {
+  throw new Error('CONVOMITRA_CONNECTOR_PORT must be an integer between 1 and 65535.');
+}
+const port = configuredPort;
 const host = '127.0.0.1';
 let timezone = process.env.CONVOMITRA_TIMEZONE ?? 'Asia/Kolkata';
 let activeStart = process.env.CONVOMITRA_ACTIVE_START ?? '02:30';
