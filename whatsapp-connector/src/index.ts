@@ -22,6 +22,7 @@ if (!Number.isInteger(configuredPort) || configuredPort < 1 || configuredPort > 
 }
 const port = configuredPort;
 const host = '127.0.0.1';
+const dashboardUrl = (process.env.CONVOMITRA_DASHBOARD_URL ?? 'http://127.0.0.1:8780').replace(/\/$/, '');
 let timezone = process.env.CONVOMITRA_TIMEZONE ?? 'Asia/Kolkata';
 let activeStart = process.env.CONVOMITRA_ACTIVE_START ?? '02:30';
 let activeEnd = process.env.CONVOMITRA_ACTIVE_END ?? '07:30';
@@ -380,7 +381,7 @@ async function requestLiveDraft(message: WAMessage) {
     ' for ' + contactJid
   );
   try {
-    const response = await fetch('http://127.0.0.1:8780/api/inbound', {
+    const response = await fetch(dashboardUrl + '/api/inbound', {
       method: 'POST',
       headers: {
         'Authorization': 'Bearer ' + token,
