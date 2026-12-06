@@ -26,17 +26,18 @@ The current dashboard is local-only but does not have general user authenticatio
 5. Leave the build command empty and set the output directory to `.`.
 6. Deploy. Cloudflare will assign a `*.pages.dev` address.
 
-The page calls the status monitor at the same origin using `/api/status`. To keep this simple, configure a Pages route or Worker custom domain for the status API on the same hostname before public use. Alternatively, change `STATUS_API` in `index.html` to the deployed Worker URL and configure CORS for that exact origin rather than using a wildcard.
+The page calls a Pages Function at `/api/status`, so the status API stays on the same `pages.dev` hostname. In the Pages project settings, add a KV namespace binding named `STATUS_KV` pointing to the same namespace used by the scheduled Worker. Also add the `DASHBOARD_URL` environment variable. The function returns only the stored status, timestamp, and dashboard URL when online.
 
 ## 2. Create the status monitor
 
 1. In Cloudflare Workers & Pages, create a KV namespace named `CONVOMITRA_STATUS`.
 2. Copy its namespace ID into `deploy/status-monitor/wrangler.toml`, replacing the placeholder.
 3. Deploy the Worker from `deploy/status-monitor` using Wrangler or the Cloudflare dashboard.
-4. Add the Worker variables:
+4. In the Pages project, open Settings > Functions and bind the same KV namespace as `STATUS_KV`. Add `DASHBOARD_URL` as a Pages environment variable. Redeploy the Pages project after changing bindings.
+5. Add the Worker variables:
    - `ORIGIN_HEALTH_URL`: the eventual Tailscale Funnel URL ending in `/public-status`.
    - `DASHBOARD_URL`: the eventual Tailscale Funnel dashboard URL.
-5. Enable the one-minute Cron Trigger. The Worker stores only `online` or `offline` plus the check time.
+6. Enable the one-minute Cron Trigger. The Worker stores only `online` or `offline` plus the check time.
 
 Until the authenticated dashboard and Funnel are ready, the status should remain unknown/offline. Do not point this monitor at the unauthenticated dashboard.
 
