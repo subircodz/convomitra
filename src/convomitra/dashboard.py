@@ -42,6 +42,7 @@ CONNECTOR_URL = os.environ.get("CONVOMITRA_CONNECTOR_URL", "http://127.0.0.1:876
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("CONVOMITRA_DASHBOARD_PORT", "8780"))
 HTML_PATH = Path(__file__).with_name("dashboard.html")
+LANDING_HTML_PATH = Path(__file__).with_name("landing.html")
 AUTH_HTML_PATH = Path(__file__).with_name("auth.html")
 AUTH = AuthStore(APP_DB)
 _OAUTH_PENDING: dict[str, tuple[str, int]] = {}
@@ -347,7 +348,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             try:
                 id_token = AUTH.exchange_google_code(code)
                 user = AUTH.authenticate_google(id_token, pending[0])
-                return self._redirect("/", session=AUTH.create_session(user))
+                return self._redirect("/dashboard", session=AUTH.create_session(user))
             except AuthError:
                 return self._redirect("/login?google=failed")
         if route in {"/login", "/signup"}:
@@ -365,8 +366,20 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if route == "/auth/me":
             user = self._user()
             return self._json(200, {"authenticated": bool(user), "user": user})
-        user = self._user()
         if route == "/" or route == "/index.html":
+            try:
+                body = LANDING_HTML_PATH.read_bytes()
+            except OSError:
+                return self._json(500, {"error": "Public landing page is missing."})
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if route == "/dashboard":
+            user = self._user()
             if not user:
                 return self._redirect("/login")
             if user["role"] != "admin":
