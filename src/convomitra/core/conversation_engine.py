@@ -18,6 +18,8 @@ from convomitra.core.conversation_history import ConversationHistoryStore
 from convomitra.core.draft_safety import validate_reply_draft
 from convomitra.core.style_context import build_contact_style_evidence
 from convomitra.core.validation import require_non_empty_string
+from convomitra.llm.media import MediaProcessingError
+from convomitra.llm.media_ingestion import ConnectorMediaError, WhatsAppMediaIngestion
 from convomitra.llm.protocol import TextGenerator
 
 
@@ -169,6 +171,69 @@ class ConversationEngine:
         ):
             raise ValueError("max_history_messages must be a positive integer.")
         self.max_history_messages = max_history_messages
+
+    def draft_for_inbound_with_media(
+        self,
+        message: ConversationMessage,
+        *,
+        sender_kind: SenderKind,
+        media_ingestion: WhatsAppMediaIngestion,
+        media_message_key: str,
+        media_mime_type: str,
+    ) -> ReplyDraft:
+        """Understand one attachment before drafting; failures always require review."""
+        if not isinstance(message, ConversationMessage) or message.is_from_owner:
+            raise ValueError("message must be an inbound ConversationMessage.")
+        if not isinstance(sender_kind, SenderKind):
+            raise ValueError("sender_kind must be a known SenderKind.")
+        contact_id = message.sender_id
+        if (
+            sender_kind is not SenderKind.PERSONAL
+            or not self.approved_contacts.is_approved(contact_id)
+        ):
+            return self.draft_for_inbound(message, sender_kind=sender_kind)
+
+        try:
+            understanding = media_ingestion.understand(
+                message_key=media_message_key,
+                mime_type=media_mime_type,
+                caption=message.text,
+            )
+            enriched = ConversationMessage(
+                message_id=message.message_id,
+                sender_id=message.sender_id,
+                text=media_ingestion.to_conversation_text(understanding),
+                sent_at=message.sent_at,
+                is_from_owner=False,
+            )
+        except (ConnectorMediaError, MediaProcessingError):
+            placeholder = ConversationMessage(
+                message_id=message.message_id,
+                sender_id=message.sender_id,
+                text="[Media attachment could not be understood. Human review required.]",
+                sent_at=message.sent_at,
+                is_from_owner=False,
+            )
+            inserted = self.history.add_message(
+                provider=self.provider, contact_id=contact_id, message=placeholder
+            )
+            if not inserted:
+                return ReplyDraft(
+                    contact_id, message.message_id, DraftAction.NO_RESPONSE,
+                    DraftStatus.SKIPPED, reason="duplicate_inbound_message",
+                )
+            return ReplyDraft(
+                contact_id, message.message_id, DraftAction.HUMAN_REVIEW,
+                DraftStatus.REQUIRES_REVIEW, reason="media_processing_failed",
+            )
+
+        draft = self.draft_for_inbound(enriched, sender_kind=sender_kind)
+        if understanding.requires_review and draft.status is not DraftStatus.SKIPPED:
+            return ReplyDraft(
+                contact_id, message.message_id, DraftAction.HUMAN_REVIEW,
+                DraftStatus.REQUIRES_REVIEW, reason="media_requires_human_review",
+            )
+        return draft
 
     def draft_for_inbound(
         self, message: ConversationMessage, *, sender_kind: SenderKind

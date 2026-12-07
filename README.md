@@ -338,3 +338,19 @@ See [Communication Style Learning](docs/STYLE_LEARNING.md) for the detailed desi
 ### Simplified operating model: automatic, not 100 manual profiles
 
 The owner does **not** manually create or maintain a profile for every contact. Contact-specific style is inferred automatically from the relevant conversation history when a candidate message arrives. A global style profile captures recurring owner-wide habits; per-contact observations are derived on demand or maintained automatically from reliably attributed owner-authored messages. Nemotron receives only the compact, relevant context for the current sender. The user should not have to curate 100 profiles. Contact identity and eligibility are resolved by the contact/permission layer; style inference is a separate step. See [the style-learning specification](docs/STYLE_LEARNING.md).
+
+
+## Experimental QR-linked WhatsApp connector
+
+An experimental Node.js sidecar now explores the QR-linked-device method used by Periskope. It requests available history sync, stores contacts/chats/messages locally, and exposes a local authenticated API for contact selection and conversation retrieval. The connector uses the published @periskope/baileys package.
+
+This is an unofficial WhatsApp Web-compatible integration, not the official WhatsApp Business Platform. It is not ban-safe, and full history availability is not guaranteed. The connector is not yet wired into the Python conversation engine or dashboard, and autonomous sending is not enabled. See [WhatsApp Linked-Device Connector Investigation](docs/WHATSAPP_LINKED_DEVICE.md) and [the connector README](whatsapp-connector/README.md).
+
+To try the isolated connector, use Node.js 20+, then run npm install, npm run typecheck and npm start from whatsapp-connector/. Scan the QR using WhatsApp > Linked Devices. Start with a secondary/test account.
+
+
+## Overnight personal conversations and media
+
+The intended personal-conversation mode is deliberately small: an owner may select a larger candidate list, while the connector enforces a hard maximum of five distinct contacts per local day during the configured overnight window. The initial connector defaults to 02:30–07:30 Asia/Kolkata; the limit can be lowered but not raised above five.
+
+Media and voice notes are a required part of conversation understanding. The experimental connector now captures metadata for image, video, audio, document and sticker messages and downloads new media from selected private contacts into local storage with a seven-day default retention period. This is only the transport/storage layer. An opt-in Python processor now supports image description/OCR, voice transcription through a separately deployed speech endpoint, MP4 frame/audio extraction and PDF text/scanned-page processing. Cloud media is disabled by default. The processor is not yet wired end-to-end to connector message events or automatic replies; see [Media and Voice Understanding](docs/MEDIA_UNDERSTANDING.md).

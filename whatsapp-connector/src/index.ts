@@ -1,0 +1,335 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createHash, randomBytes } from 'node:crypto';
+import { chmod, mkdir, readFile, writeFile, stat, rm } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import Database from 'better-sqlite3';
+import makeWASocket, { Browsers, DisconnectReason, downloadMediaMessage, useMultiFileAuthState, type Contact, type WAMessage } from '@periskope/baileys';
+import qrcode from 'qrcode-terminal';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const dataDir = path.resolve(here, '../.data');
+const authDir = path.join(dataDir, 'auth');
+const mediaDir = path.join(dataDir, 'media');
+const tokenPath = path.join(dataDir, 'api-token');
+const port = Number(process.env.CONVOMITRA_CONNECTOR_PORT ?? 8765);
+const host = '127.0.0.1';
+const timezone = process.env.CONVOMITRA_TIMEZONE ?? 'Asia/Kolkata';
+const activeStart = process.env.CONVOMITRA_ACTIVE_START ?? '02:30';
+const activeEnd = process.env.CONVOMITRA_ACTIVE_END ?? '07:30';
+const configuredContactLimit = Number(process.env.CONVOMITRA_MAX_NIGHTLY_CONTACTS ?? 5);
+const maxNightlyContacts = Number.isFinite(configuredContactLimit) ? Math.min(5, Math.max(1, Math.floor(configuredContactLimit))) : 5;
+const mediaRetentionDays = Math.max(1, Number(process.env.CONVOMITRA_MEDIA_RETENTION_DAYS ?? 7));
+const maxMediaBytes = Math.max(1024, Number(process.env.CONVOMITRA_MAX_MEDIA_BYTES ?? 20 * 1024 * 1024));
+
+function localDateKey(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + '-' + values.month + '-' + values.day;
+}
+function localMinuteOfDay(date = new Date()): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return Number(values.hour) * 60 + Number(values.minute);
+}
+function parseClock(value: string): number {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new Error('Schedule times must use HH:MM.');
+  const [hour, minute] = value.split(':').map(Number);
+  return hour * 60 + minute;
+}
+function isInsideActiveWindow(date = new Date()): boolean {
+  const now = localMinuteOfDay(date);
+  const start = parseClock(activeStart);
+  const end = parseClock(activeEnd);
+  return start < end ? now >= start && now < end : now >= start || now < end;
+}
+
+
+await mkdir(authDir, { recursive: true, mode: 0o700 });
+await mkdir(mediaDir, { recursive: true, mode: 0o700 });
+let token: string;
+try {
+  token = (await readFile(tokenPath, 'utf8')).trim();
+} catch {
+  token = randomBytes(32).toString('hex');
+  await writeFile(tokenPath, token, { mode: 0o600 });
+  await chmod(tokenPath, 0o600);
+  console.log('Created private local API token at ' + tokenPath);
+}
+
+const db = new Database(path.join(dataDir, 'whatsapp.sqlite3'));
+db.pragma('journal_mode = WAL');
+db.pragma('foreign_keys = ON');
+db.exec([
+  'CREATE TABLE IF NOT EXISTS contacts (jid TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT "", notify TEXT NOT NULL DEFAULT "", verified_name TEXT NOT NULL DEFAULT "", updated_at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS chats (jid TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT "", is_group INTEGER NOT NULL, last_message_at INTEGER, updated_at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS messages (message_key TEXT PRIMARY KEY, chat_jid TEXT NOT NULL, sender_jid TEXT NOT NULL, from_me INTEGER NOT NULL, timestamp INTEGER NOT NULL, message_type TEXT NOT NULL, text TEXT NOT NULL, source TEXT NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS idx_messages_chat_time ON messages(chat_jid, timestamp DESC)',
+  'CREATE TABLE IF NOT EXISTS candidates (jid TEXT PRIMARY KEY, enabled INTEGER NOT NULL, selected_at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS media (message_key TEXT PRIMARY KEY, media_path TEXT NOT NULL, mime_type TEXT NOT NULL, file_name TEXT NOT NULL, size_bytes INTEGER NOT NULL, downloaded_at TEXT NOT NULL, FOREIGN KEY (message_key) REFERENCES messages(message_key) ON DELETE CASCADE)',
+  'CREATE TABLE IF NOT EXISTS nightly_contact_usage (local_date TEXT NOT NULL, contact_jid TEXT NOT NULL, reserved_at TEXT NOT NULL, PRIMARY KEY (local_date, contact_jid))'
+].join(';'));
+
+const mediaRows = db.prepare('SELECT message_key,media_path,downloaded_at FROM media').all() as { message_key: string; media_path: string; downloaded_at: string }[];
+const mediaCutoff = Date.now() - mediaRetentionDays * 24 * 60 * 60 * 1000;
+for (const item of mediaRows) {
+  if (Date.parse(item.downloaded_at) < mediaCutoff) {
+    await rm(item.media_path, { force: true });
+    db.prepare('DELETE FROM media WHERE message_key=?').run(item.message_key);
+  }
+}
+
+const contactUpsert = db.prepare('INSERT INTO contacts (jid,name,notify,verified_name,updated_at) VALUES (@jid,@name,@notify,@verified_name,@updated_at) ON CONFLICT(jid) DO UPDATE SET name=CASE WHEN excluded.name<>"" THEN excluded.name ELSE contacts.name END, notify=CASE WHEN excluded.notify<>"" THEN excluded.notify ELSE contacts.notify END, verified_name=CASE WHEN excluded.verified_name<>"" THEN excluded.verified_name ELSE contacts.verified_name END, updated_at=excluded.updated_at');
+const chatUpsert = db.prepare('INSERT INTO chats (jid,name,is_group,last_message_at,updated_at) VALUES (@jid,@name,@is_group,@last_message_at,@updated_at) ON CONFLICT(jid) DO UPDATE SET name=CASE WHEN excluded.name<>"" THEN excluded.name ELSE chats.name END, is_group=excluded.is_group, last_message_at=COALESCE(excluded.last_message_at,chats.last_message_at), updated_at=excluded.updated_at');
+const messageInsert = db.prepare('INSERT OR IGNORE INTO messages (message_key,chat_jid,sender_jid,from_me,timestamp,message_type,text,source) VALUES (@message_key,@chat_jid,@sender_jid,@from_me,@timestamp,@message_type,@text,@source)');
+
+function saveContact(c: Partial<Contact>) {
+  if (!c.id) return;
+  contactUpsert.run({ jid: c.id, name: c.name ?? '', notify: c.notify ?? '', verified_name: c.verifiedName ?? '', updated_at: new Date().toISOString() });
+}
+function saveMessage(m: WAMessage, source: string) {
+  const jid = m.key.remoteJid;
+  const id = m.key.id;
+  if (!jid || !id || !m.message) return;
+  const node = m.message as Record<string, any>;
+  const mediaType = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'].find(key => node[key]);
+  let kind = mediaType ? mediaType.replace('Message', '') : 'text';
+  let body = typeof node.conversation === 'string' ? node.conversation : (node.extendedTextMessage?.text ?? '');
+  if (!body && mediaType) body = node[mediaType]?.caption ?? '';
+  if (!body && !mediaType) return;
+  const fromMe = m.key.fromMe === true;
+  const ts = Number(m.messageTimestamp ?? Math.floor(Date.now() / 1000));
+  const now = new Date().toISOString();
+  chatUpsert.run({ jid, name: '', is_group: jid.endsWith('@g.us') ? 1 : 0, last_message_at: ts, updated_at: now });
+  messageInsert.run({
+    message_key: jid + ':' + id + ':' + (fromMe ? '1' : '0'),
+    chat_jid: jid, sender_jid: fromMe ? 'owner' : (m.key.participant ?? jid),
+    from_me: fromMe ? 1 : 0, timestamp: ts, message_type: kind, text: body, source
+  });
+}
+function saveContacts(items: Partial<Contact>[]) {
+  const tx = db.transaction((rows: Partial<Contact>[]) => rows.forEach(saveContact));
+  tx(items);
+}
+async function downloadIncomingMedia(message: WAMessage) {
+  if (!sock || message.key.fromMe || !message.key.remoteJid || message.key.remoteJid.endsWith('@g.us')) return;
+  const jid = message.key.remoteJid;
+  const id = message.key.id;
+  if (!id) return;
+  const messageKey = jid + ':' + id + ':0';
+  const candidate = db.prepare('SELECT enabled FROM candidates WHERE jid=?').get(jid) as { enabled: number } | undefined;
+  if (!candidate || candidate.enabled !== 1) return;
+  const node = message.message as Record<string, any> | undefined;
+  if (!node) return;
+  const mediaKeys = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'];
+  const mediaType = mediaKeys.find(key => node[key]);
+  if (!mediaType) return;
+  const metadata = node[mediaType] as { mimetype?: string; fileName?: string } | undefined;
+  const existing = db.prepare('SELECT message_key FROM media WHERE message_key=?').get(messageKey);
+  if (existing) return;
+  try {
+    const downloaded = await downloadMediaMessage(message, 'buffer', {});
+    if (!Buffer.isBuffer(downloaded) || downloaded.length === 0) throw new Error('Media download returned no bytes.');
+    if (downloaded.length > maxMediaBytes) throw new Error('Media exceeds the configured local download limit.');
+    const safeId = createHash('sha256').update(messageKey).digest('hex');
+    const filePath = path.join(mediaDir, safeId);
+    await writeFile(filePath, downloaded, { mode: 0o600 });
+    const fileName = (metadata?.fileName ?? (safeId + '.bin')).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
+    db.prepare('INSERT OR REPLACE INTO media (message_key,media_path,mime_type,file_name,size_bytes,downloaded_at) VALUES (?,?,?,?,?,?)')
+      .run(messageKey, filePath, metadata?.mimetype ?? 'application/octet-stream', fileName, downloaded.length, new Date().toISOString());
+    console.log('Downloaded incoming ' + mediaType + ' for ' + jid + ' (' + downloaded.length + ' bytes).');
+  } catch (error) {
+    console.error('Could not download incoming media for ' + messageKey + ':', error);
+  }
+}
+function saveMessages(items: WAMessage[], source: string) {
+  const tx = db.transaction((rows: WAMessage[]) => rows.forEach(m => saveMessage(m, source)));
+  tx(items);
+}
+function sendJson(res: ServerResponse, status: number, value: unknown) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(value));
+}
+async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const part of req) {
+    const b = Buffer.isBuffer(part) ? part : Buffer.from(part);
+    total += b.length;
+    if (total > 16384) throw new Error('Request body too large.');
+    chunks.push(b);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>;
+}
+function authorized(req: IncomingMessage) {
+  return req.headers.authorization === 'Bearer ' + token;
+}
+
+let sock: ReturnType<typeof makeWASocket> | undefined;
+let connected = false;
+let reconnecting = false;
+let ownerJid = '';
+
+async function connect() {
+  const auth = await useMultiFileAuthState(authDir);
+  sock = makeWASocket({
+    auth: auth.state,
+    browser: Browsers.macOS('CONVOMITRA'),
+    syncFullHistory: true,
+    markOnlineOnConnect: false,
+    printQRInTerminal: false
+  });
+  sock.ev.on('creds.update', auth.saveCreds);
+  sock.ev.on('connection.update', update => {
+    if (update.qr) {
+      console.log('Scan this QR using WhatsApp > Linked Devices > Link a Device:');
+      qrcode.generate(update.qr, { small: true });
+    }
+    if (update.connection === 'open') {
+      connected = true;
+      reconnecting = false;
+      ownerJid = sock?.user?.id ?? '';
+      console.log('WhatsApp linked-device session connected.');
+    }
+    if (update.connection === 'close') {
+      connected = false;
+      const status = (update.lastDisconnect?.error as any)?.output?.statusCode;
+      if (status === DisconnectReason.loggedOut) {
+        console.error('Session logged out. Remove .data/auth and pair again.');
+        return;
+      }
+      if (!reconnecting) {
+        reconnecting = true;
+        console.error('Connection closed; reconnecting in 3 seconds.');
+        setTimeout(() => void connect(), 3000);
+      }
+    }
+  });
+  sock.ev.on('messaging-history.set', ({ chats, contacts, messages }) => {
+    const now = new Date().toISOString();
+    const tx = db.transaction(() => {
+      for (const chat of chats) {
+        if (!chat.id) continue;
+        chatUpsert.run({ jid: chat.id, name: chat.name ?? '', is_group: chat.id.endsWith('@g.us') ? 1 : 0, last_message_at: null, updated_at: now });
+      }
+      saveContacts(contacts);
+      saveMessages(messages, 'history');
+    });
+    tx();
+    console.log('History batch stored: ' + chats.length + ' chats, ' + contacts.length + ' contacts, ' + messages.length + ' messages.');
+  });
+  sock.ev.on('contacts.upsert', saveContacts);
+  sock.ev.on('contacts.update', items => saveContacts(items));
+  sock.ev.on('chats.upsert', items => {
+    const now = new Date().toISOString();
+    const tx = db.transaction(() => items.forEach(chat => {
+      if (!chat.id) return;
+      chatUpsert.run({ jid: chat.id, name: chat.name ?? '', is_group: chat.id.endsWith('@g.us') ? 1 : 0, last_message_at: null, updated_at: now });
+    }));
+    tx();
+  });
+  sock.ev.on('messages.upsert', event => {
+    saveMessages(event.messages, event.type === 'notify' ? 'live' : 'history');
+    if (event.type === 'notify') {
+      for (const message of event.messages) void downloadIncomingMedia(message);
+    }
+  });
+}
+
+const server = createServer(async (req, res) => {
+  if (!authorized(req)) return sendJson(res, 401, { error: 'Unauthorized' });
+  const url = new URL(req.url ?? '/', 'http://' + host + ':' + port);
+  const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  try {
+    if (req.method === 'GET' && url.pathname === '/health') {
+      const used = (db.prepare('SELECT COUNT(*) AS count FROM nightly_contact_usage WHERE local_date=?').get(localDateKey()) as { count: number }).count;
+      return sendJson(res, 200, {
+        connected, ownerJid: ownerJid || null,
+        overnight: { timezone, start: activeStart, end: activeEnd, maxDistinctContacts: maxNightlyContacts, usedDistinctContacts: used }
+      });
+    }
+    if (req.method === 'GET' && url.pathname === '/contacts') {
+      const rows = db.prepare('SELECT c.jid,c.name,c.notify,c.verified_name,CASE WHEN a.enabled=1 THEN 1 ELSE 0 END AS auto_reply_candidate FROM contacts c LEFT JOIN candidates a ON a.jid=c.jid ORDER BY COALESCE(NULLIF(c.name,""),NULLIF(c.notify,""),c.jid)').all();
+      return sendJson(res, 200, rows);
+    }
+    if (req.method === 'GET' && url.pathname === '/media') {
+      const rows = db.prepare('SELECT message_key,mime_type,file_name,size_bytes,downloaded_at FROM media ORDER BY downloaded_at DESC').all();
+      return sendJson(res, 200, rows);
+    }
+    if (req.method === 'GET' && parts.length === 2 && parts[0] === 'media') {
+      const row = db.prepare('SELECT media_path,mime_type,file_name FROM media WHERE message_key=?').get(decodeURIComponent(parts[1])) as { media_path: string; mime_type: string; file_name: string } | undefined;
+      if (!row) return sendJson(res, 404, { error: 'Media not found or not downloaded.' });
+      try { await stat(row.media_path); } catch { return sendJson(res, 404, { error: 'Media file is missing.' }); }
+      res.writeHead(200, { 'content-type': row.mime_type, 'content-disposition': 'inline; filename="' + row.file_name.replace(/["\\\\]/g, '_') + '"', 'cache-control': 'no-store' });
+      createReadStream(row.media_path).pipe(res);
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/chats') {
+      const rows = db.prepare('SELECT c.jid,c.name,c.is_group,c.last_message_at,COUNT(m.message_key) AS stored_message_count FROM chats c LEFT JOIN messages m ON m.chat_jid=c.jid GROUP BY c.jid ORDER BY c.last_message_at DESC').all();
+      return sendJson(res, 200, rows);
+    }
+    if (parts.length === 3 && parts[0] === 'contacts' && parts[2] === 'candidate' && req.method === 'POST') {
+      const jid = parts[1];
+      if (!db.prepare('SELECT jid FROM contacts WHERE jid=?').get(jid)) return sendJson(res, 404, { error: 'Contact not found in synced contacts.' });
+      db.prepare('INSERT INTO candidates (jid,enabled,selected_at) VALUES (?,1,?) ON CONFLICT(jid) DO UPDATE SET enabled=1,selected_at=excluded.selected_at').run(jid, new Date().toISOString());
+      return sendJson(res, 200, { jid, candidate: true });
+    }
+    if (parts.length === 3 && parts[0] === 'contacts' && parts[2] === 'candidate' && req.method === 'DELETE') {
+      const result = db.prepare('UPDATE candidates SET enabled=0 WHERE jid=?').run(parts[1]);
+      return sendJson(res, 200, { jid: parts[1], candidate: false, changed: result.changes > 0 });
+    }
+    if (parts.length === 2 && parts[0] === 'chats' && req.method === 'GET') {
+      const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 100), 1), 500);
+      const rows = db.prepare('SELECT message_key,chat_jid,sender_jid,from_me,timestamp,message_type,text,source FROM messages WHERE chat_jid=? ORDER BY timestamp DESC LIMIT ?').all(parts[1], limit);
+      return sendJson(res, 200, rows.reverse());
+    }
+    if (req.method === 'POST' && url.pathname === '/messages') {
+      if (!connected || !sock) return sendJson(res, 503, { error: 'WhatsApp is not connected.' });
+      if (!isInsideActiveWindow()) return sendJson(res, 403, { error: 'Outside the configured overnight automation window.' });
+      const data = await body(req);
+      const jid = typeof data.chatJid === 'string' ? data.chatJid : '';
+      const text = typeof data.text === 'string' ? data.text.trim() : '';
+      if (!jid || !text || text.length > 4096) return sendJson(res, 400, { error: 'chatJid and text (1-4096 characters) are required.' });
+      if (jid.endsWith('@g.us')) return sendJson(res, 403, { error: 'Group sending is disabled in this connector slice.' });
+      const candidate = db.prepare('SELECT enabled FROM candidates WHERE jid=?').get(jid) as { enabled: number } | undefined;
+      if (!candidate || candidate.enabled !== 1) return sendJson(res, 403, { error: 'Recipient is not an enabled auto-reply candidate.' });
+      const day = localDateKey();
+      const usage = db.transaction(() => {
+        const alreadyReserved = db.prepare('SELECT 1 FROM nightly_contact_usage WHERE local_date=? AND contact_jid=?').get(day, jid);
+        if (alreadyReserved) return { allowed: true, alreadyCounted: true };
+        const count = (db.prepare('SELECT COUNT(*) AS count FROM nightly_contact_usage WHERE local_date=?').get(day) as { count: number }).count;
+        if (count >= maxNightlyContacts) return { allowed: false, alreadyCounted: false };
+        db.prepare('INSERT INTO nightly_contact_usage (local_date,contact_jid,reserved_at) VALUES (?,?,?)').run(day, jid, new Date().toISOString());
+        return { allowed: true, alreadyCounted: false };
+      })();
+      if (!usage.allowed) return sendJson(res, 429, { error: 'Nightly distinct-contact limit reached.', maxDistinctContacts: maxNightlyContacts });
+      const result = await sock.sendMessage(jid, { text });
+      return sendJson(res, 200, { accepted: true, messageId: result?.key?.id ?? null });
+    }
+    return sendJson(res, 404, { error: 'Not found.' });
+  } catch (error) {
+    return sendJson(res, 400, { error: error instanceof Error ? error.message : 'Unknown error' });
+  }
+});
+
+server.listen(port, host, () => {
+  console.log('CONVOMITRA connector API listening on http://' + host + ':' + port);
+  console.log('API token file: ' + tokenPath);
+  console.log('Unofficial linked-device integration. Use at your own risk.');
+  console.log('Overnight window: ' + activeStart + '-' + activeEnd + ' ' + timezone + '; maximum distinct contacts: ' + maxNightlyContacts + '.');
+  console.log('Incoming live media is downloaded locally for downstream image/audio/video understanding.');
+  void connect().catch(error => { console.error('Connector startup failed:', error); process.exitCode = 1; });
+});
+async function shutdown() {
+  server.close();
+  sock?.end(undefined);
+  db.close();
+  process.exit(0);
+}
+process.on('SIGINT', () => void shutdown());
+process.on('SIGTERM', () => void shutdown());
