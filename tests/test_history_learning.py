@@ -202,6 +202,18 @@ def test_review_store_rejects_unsupported_overrides(tmp_path: Path) -> None:
 
 
 
+def test_partner_and_my_style_overrides_are_supported(tmp_path: Path) -> None:
+    store = StyleProfileReviewStore(tmp_path / "app.sqlite3")
+    store.save_inferred("partner", {"language": "english", "sample_count": 8})
+    store.review(
+        "partner", status="approved",
+        overrides={"relationship": "partner", "language": "my_style"},
+    )
+    saved = store.list_reviews()[0]
+    assert saved["overrides"]["relationship"] == "partner"
+    assert saved["overrides"]["language"] == "my_style"
+
+
 def test_recent_owner_style_drives_current_inference_but_lifetime_count_is_kept() -> None:
     messages = tuple(
         ConversationMessage(

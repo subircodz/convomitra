@@ -36,6 +36,211 @@ section[id],header[id]{scroll-margin-top:112px}
  .dashboard-footer strong{padding-left:0;border-left:0;width:100%;text-align:center}
  .back-to-top{right:16px;bottom:88px;width:42px;height:42px}
 }
+
+/* CONVOMITRA live workspace: visual refresh */
+:root{color-scheme:dark;--ink:#eaf3ff;--slate:#17253a;--teal:#56e0c2;--mint:#82f5d7;--paper:#081321;--white:#101f32;--muted:#9aadc2;--line:rgba(151,183,210,.16);--warn:#f3b969;--danger:#ff858e;--shadow:0 22px 60px rgba(0,0,0,.24)}
+html{background:#081321;scroll-behavior:smooth}
+body{min-height:100vh;color:var(--ink);background:radial-gradient(ellipse at 12% 0%,rgba(29,115,132,.23),transparent 38%),radial-gradient(ellipse at 90% 12%,rgba(76,91,184,.18),transparent 34%),linear-gradient(145deg,#081321,#0b1728 55%,#0a1a27);background-attachment:fixed}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.18;background-image:linear-gradient(rgba(130,180,210,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(130,180,210,.08) 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,black,transparent 85%)}
+.app{position:relative;z-index:1;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
+.sidebar{background:rgba(7,18,31,.82);border-right:1px solid var(--line);backdrop-filter:blur(22px);padding:30px 20px;gap:34px}
+.mark{width:46px;height:46px;border-radius:15px;box-shadow:0 0 30px rgba(86,224,194,.28);animation:markPulse 4s ease-in-out infinite}
+.brand b{color:#f5fbff;letter-spacing:.16em}.brand small{color:#8ea9ba}
+.nav a{color:#9fb2c5;border:1px solid transparent;transition:all .22s ease}
+.nav a.active,.nav a:hover{background:linear-gradient(100deg,rgba(49,190,169,.18),rgba(74,118,184,.12));border-color:rgba(86,224,194,.22);color:#f4fffc;transform:translateX(3px)}
+.sidebar-note{background:rgba(20,42,60,.58);border-color:var(--line);color:#a9bdcb;line-height:1.7}
+.main{padding:34px clamp(18px,3.6vw,56px) 42px;max-width:1600px}
+.top{background:rgba(8,19,33,.76);border-bottom:1px solid var(--line);backdrop-filter:blur(20px);border-radius:0 0 20px 20px;padding:18px 20px;margin:0 -20px 26px;align-items:center}
+.eyebrow{color:var(--teal);letter-spacing:.2em}
+.top h1{font-size:clamp(28px,3.2vw,42px);letter-spacing:-.045em;color:#f5fbff}
+.sub{color:#9fb2c5;max-width:680px}
+.pill{background:rgba(21,41,60,.88);border-color:var(--line);color:#dceaf5}
+.grid{gap:16px}
+.stat,.panel{background:linear-gradient(145deg,rgba(19,37,57,.94),rgba(13,29,47,.94));border:1px solid var(--line);box-shadow:var(--shadow);backdrop-filter:blur(16px)}
+.stat{position:relative;overflow:hidden;padding:20px;transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease;animation:riseIn .65s both}
+.stat:nth-child(2){animation-delay:.07s}.stat:nth-child(3){animation-delay:.14s}.stat:nth-child(4){animation-delay:.21s}
+.stat:after{content:"";position:absolute;width:130px;height:130px;right:-60px;top:-70px;border-radius:50%;background:rgba(86,224,194,.11);filter:blur(2px)}
+.stat:hover{transform:translateY(-5px);border-color:rgba(86,224,194,.38);box-shadow:0 24px 55px rgba(0,0,0,.32)}
+.stat span,.stat small,.meta{color:#9aadc2}
+.stat strong{color:#f4fbff;font-size:32px}
+.section{margin-top:30px;animation:riseIn .7s both}
+.section-head{margin-bottom:14px}
+.section h2{font-size:19px;letter-spacing:-.02em;color:#f0f7ff}
+.panel{border-radius:20px;padding:22px}
+.primary{background:linear-gradient(110deg,#24a995,#63e4c6);color:#06252a;box-shadow:0 8px 24px rgba(38,183,158,.18)}
+.primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.secondary{background:rgba(49,190,169,.14);border:1px solid rgba(86,224,194,.2);color:#aef4e3}
+.quiet,.filter-btn{background:rgba(130,155,179,.13);border:1px solid var(--line);color:#d4e1ed}
+.filter-btn.active{background:rgba(86,224,194,.18);border-color:rgba(86,224,194,.42);color:#c7fff0}
+button{transition:transform .18s ease,filter .18s ease,background .18s ease}
+button:disabled{opacity:.55;cursor:wait;transform:none}
+.contact-toolbar input,.schedule-form input,.schedule-form select,.review-controls select,.group-controls input,.group-controls select{background:#0b1a2b;color:#e7f1fa;border:1px solid rgba(151,183,210,.24);border-radius:11px}
+.contact-toolbar input::placeholder,.group-controls input::placeholder{color:#71879c}
+.contact,.profile,.group-card{background:rgba(9,24,40,.62);border:1px solid var(--line);border-radius:16px;transition:border-color .2s ease,transform .2s ease,background .2s ease}
+.contact:hover,.profile:hover,.group-card:hover{border-color:rgba(86,224,194,.3);background:rgba(17,42,59,.78);transform:translateY(-2px)}
+.contact-name,.profile strong,.group-card strong{color:#edf6ff}
+.samples{background:rgba(4,15,27,.62);color:#b9cad8;border:1px solid rgba(151,183,210,.1)}
+.observations{color:#b4c5d4}
+.tag{background:rgba(86,224,194,.14);color:#9ff0d9}
+.tag.pending{background:rgba(243,185,105,.14);color:#ffd28f}
+.status{color:#b9cbd9}
+.pairing{background:linear-gradient(125deg,rgba(17,42,59,.95),rgba(18,31,57,.95))}
+.qr-wrap{background:#f8fbff;border:8px solid rgba(86,224,194,.16);box-shadow:0 0 40px rgba(86,224,194,.1)}
+.qr-code{color:#071321;background:#fff}
+.qr-placeholder{color:#294052}
+.notice{background:rgba(243,185,105,.09);border:1px solid rgba(243,185,105,.25);color:#f0d5a8;border-radius:14px;line-height:1.65}
+.dashboard-footer{position:static;left:auto;right:auto;bottom:auto;z-index:auto;margin:38px 0 0;padding:18px 20px;min-height:unset;border:1px solid rgba(86,224,194,.2);border-radius:18px;background:linear-gradient(110deg,rgba(20,53,67,.96),rgba(21,34,61,.96));box-shadow:0 14px 38px rgba(0,0,0,.2);color:#c2d4e2;display:flex;justify-content:center;align-items:center;gap:10px 16px;flex-wrap:wrap;text-align:center}
+.dashboard-footer .footer-brand{color:#91f0d9;letter-spacing:.16em}
+.dashboard-footer strong{color:#fff;padding-left:16px;border-left:1px solid rgba(180,210,225,.28)}
+.main{padding-bottom:38px}
+.toast{bottom:24px;right:24px;z-index:80;background:#e9fff9;color:#082c2c;border:1px solid rgba(86,224,194,.5);box-shadow:0 18px 50px rgba(0,0,0,.38);font-weight:700;line-height:1.45;max-width:min(440px,calc(100vw - 36px));overflow-wrap:anywhere}
+.back-to-top{bottom:26px;right:26px;z-index:60;background:linear-gradient(145deg,#24a995,#63e4c6);color:#06252a}
+.empty{color:#91a6ba}
+@keyframes riseIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes markPulse{0%,100%{box-shadow:0 0 20px rgba(86,224,194,.18)}50%{box-shadow:0 0 34px rgba(86,224,194,.42)}}
+@media(max-width:1000px){.app{grid-template-columns:220px minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){
+ .app{grid-template-columns:minmax(0,1fr)}
+ .sidebar{position:sticky;top:0;height:auto;min-height:0;padding:12px 16px;gap:10px;border-right:0;border-bottom:1px solid var(--line)}
+ .nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+ .nav a{flex:0 0 auto;white-space:nowrap;padding:8px 11px;font-size:13px}
+ .sidebar-note{display:none}
+ .main{padding:14px 14px 28px}
+ .top{top:0;margin:0 -14px 18px;padding:14px;border-radius:0 0 16px 16px}
+ .dashboard-footer{margin-top:28px;padding:16px 12px;gap:7px 10px}
+ .dashboard-footer strong{padding:0;border:0;width:100%;text-align:center}
+ .back-to-top{right:16px;bottom:18px;width:42px;height:42px}
+ .toast{left:12px;right:12px;bottom:70px;max-width:none}
+ .grid{gap:10px}
+ .stat{padding:14px}
+ .stat strong{font-size:25px}
+ .panel{padding:15px}
+ .top{display:block}
+ .pill{display:inline-flex;margin-top:12px}
+ .section-head{align-items:flex-start;flex-direction:column}
+ .contact-toolbar{grid-template-columns:1fr 1fr}
+ .contact-toolbar input{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* Premium command-centre layout */
+:root{color-scheme:dark}
+body{font-family:Inter,"SF Pro Display",ui-sans-serif,system-ui,sans-serif;letter-spacing:-.012em}
+.app{grid-template-columns:276px minmax(0,1fr)}
+.sidebar{padding:32px 21px;background:linear-gradient(180deg,rgba(7,17,30,.98),rgba(9,24,40,.96));border-right:1px solid rgba(125,174,202,.14)}
+.brand{padding:4px 5px 22px;border-bottom:1px solid rgba(151,183,210,.12)}
+.mark{position:relative;width:46px;height:46px;border-radius:15px;background:linear-gradient(140deg,#a0ffe6 0%,#38c9b2 48%,#3579a0 100%);color:#06202a;font-size:22px;box-shadow:0 0 34px rgba(69,222,194,.28)}
+.brand b{font-size:13px;letter-spacing:.2em}.brand small{font-size:11px;color:#8ba4b8}
+.nav{gap:7px}.nav a{position:relative;padding:12px 14px 12px 42px;border-radius:12px;font-size:13px;color:#9eb2c7}
+.nav a:before{position:absolute;left:15px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.85}
+.nav a:nth-child(1):before{content:"◈"}.nav a:nth-child(2):before{content:"◎"}.nav a:nth-child(3):before{content:"⌘"}.nav a:nth-child(4):before{content:"✳"}
+.nav a.active{background:linear-gradient(100deg,rgba(66,205,179,.16),rgba(69,122,166,.1));border:1px solid rgba(86,224,194,.17);box-shadow:inset 2px 0 #60e4c8;color:#edfff9}
+.sidebar-note{background:linear-gradient(145deg,rgba(25,52,71,.6),rgba(14,34,52,.45));border:1px solid rgba(133,178,202,.16);border-radius:15px;padding:16px;line-height:1.75}
+.main{max-width:1660px;padding:28px clamp(22px,3.4vw,58px) 50px}
+.top{position:relative;top:auto;z-index:2;margin:0 0 18px;padding:0 0 20px;border:0;border-radius:0;background:transparent;backdrop-filter:none;display:block}
+.top-brandline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.top-kicker,.top-private,.hero-overline{font-size:10px;font-weight:800;letter-spacing:.19em;color:#8ca8bd}
+.top-kicker{display:flex;align-items:center;gap:9px}
+.live-pulse{width:7px;height:7px;border-radius:50%;background:#5ee6bf;box-shadow:0 0 0 5px rgba(94,230,191,.1),0 0 16px #5ee6bf;animation:liveBlink 2s ease-in-out infinite}
+.top-private{border:1px solid rgba(140,168,189,.2);border-radius:999px;padding:7px 11px;color:#a5bacb;letter-spacing:.12em}
+.top-main{display:flex;align-items:center;justify-content:space-between;gap:28px}
+.top h1{font-size:clamp(32px,4vw,50px);line-height:1.04;letter-spacing:-.055em;margin:9px 0 12px;font-weight:760}
+.headline-accent{background:linear-gradient(100deg,#eaf8ff 0%,#8cebd7 48%,#8db8ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.top .eyebrow{font-size:10px;letter-spacing:.2em;color:#66dfc3}
+.top .sub{font-size:14px;line-height:1.7;color:#91a8bd;max-width:540px}
+.top-status{min-width:245px;display:flex;align-items:center;gap:17px;padding:16px 20px;border-radius:18px;border:1px solid rgba(134,180,204,.18);background:linear-gradient(140deg,rgba(22,46,66,.76),rgba(13,29,48,.76));box-shadow:0 16px 42px rgba(0,0,0,.17)}
+.status-orb{position:relative;width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center}
+.orb-core{width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d7fff4,#53d9bd 55%,#187b83);box-shadow:0 0 24px rgba(82,230,195,.7)}
+.orb-ring{position:absolute;inset:4px;border:1px solid rgba(103,229,204,.48);border-radius:50%;animation:orbRotate 8s linear infinite}
+.ring-two{inset:-2px;border-color:rgba(117,170,255,.28);border-style:dashed;animation-duration:14s;animation-direction:reverse}
+.top-status-copy{display:grid;gap:4px;min-width:0}
+.top-status-label{font-size:9px;letter-spacing:.18em;color:#7f9ab0;font-weight:800}
+.top-status-copy strong{font-size:13px;color:#eaf8ff;display:flex;align-items:center;gap:8px}
+.top-status-copy small{font-size:11px;color:#8fa8bc}
+#connection{padding:0;border:0;background:none;border-radius:0;white-space:normal}
+#connection .dot{width:7px;height:7px}
+.dashboard-hero{position:relative;isolation:isolate;overflow:hidden;min-height:300px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);align-items:center;gap:24px;padding:34px 40px;margin:0 0 20px;border:1px solid rgba(104,178,192,.2);border-radius:25px;background:linear-gradient(112deg,rgba(19,52,66,.97) 0%,rgba(18,42,65,.96) 48%,rgba(22,34,66,.96) 100%);box-shadow:0 24px 65px rgba(0,0,0,.25)}
+.dashboard-hero:before{content:"";position:absolute;z-index:-1;width:440px;height:440px;left:34%;top:-280px;border-radius:50%;background:rgba(66,212,187,.12);filter:blur(75px)}
+.dashboard-hero:after{content:"";position:absolute;z-index:-1;inset:0;opacity:.18;background-image:radial-gradient(rgba(170,220,231,.5) .7px,transparent .7px);background-size:19px 19px;mask-image:linear-gradient(90deg,transparent,black 65%)}
+.hero-copy{position:relative;z-index:2;max-width:570px}
+.hero-overline{color:#7fe4d0}
+.hero-copy h2{font-size:clamp(27px,3.1vw,39px);line-height:1.12;letter-spacing:-.045em;margin:13px 0 12px;color:#f4fbff}
+.hero-copy h2 em{font-style:normal;color:#78e6cf}
+.hero-copy p{max-width:480px;color:#a8bdce;font-size:13px;line-height:1.75;margin:0}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:23px}
+.hero-action{display:inline-flex;align-items:center;gap:17px;padding:11px 15px;border-radius:11px;text-decoration:none;font-size:12px;font-weight:750;transition:transform .2s ease,filter .2s ease,border-color .2s ease}
+.hero-action:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.primary-action{background:linear-gradient(110deg,#5ee2c5,#a1f5df);color:#062a30;box-shadow:0 8px 24px rgba(70,210,181,.18)}
+.secondary-action{border:1px solid rgba(170,204,220,.22);color:#d8eaf5;background:rgba(7,23,39,.28)}
+.hero-trust{display:flex;flex-wrap:wrap;gap:15px;margin-top:23px}
+.hero-trust span{font-size:10px;color:#9db5c5;display:flex;align-items:center;gap:7px}
+.hero-trust i{width:5px;height:5px;border-radius:50%;background:#66dfc3;box-shadow:0 0 9px rgba(102,223,195,.8)}
+.hero-visual{position:relative;justify-self:center;width:min(100%,340px);height:245px;display:grid;place-items:center}
+.visual-grid{position:absolute;inset:0;background:linear-gradient(rgba(139,199,211,.1) 1px,transparent 1px),linear-gradient(90deg,rgba(139,199,211,.1) 1px,transparent 1px);background-size:25px 25px;mask-image:radial-gradient(ellipse,black 15%,transparent 73%)}
+.visual-orbit{position:absolute;border:1px solid rgba(104,225,206,.28);border-radius:50%;transform:rotate(-24deg)}
+.orbit-a{width:178px;height:178px;animation:orbRotate 18s linear infinite}
+.orbit-b{width:238px;height:122px;border-color:rgba(128,177,255,.32);transform:rotate(48deg);animation:orbRotate 22s linear infinite reverse}
+.orbit-c{width:280px;height:170px;border-style:dashed;border-color:rgba(111,222,208,.16);transform:rotate(-54deg);animation:orbRotate 30s linear infinite}
+.visual-core{position:relative;z-index:2;width:105px;height:105px;border-radius:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:radial-gradient(circle at 35% 25%,rgba(119,244,220,.28),transparent 52%),linear-gradient(145deg,#183d50,#112a42);border:1px solid rgba(129,236,215,.5);box-shadow:0 0 48px rgba(69,221,194,.2),inset 0 0 25px rgba(87,214,190,.09);animation:coreFloat 5s ease-in-out infinite}
+.core-letter{font-size:39px;font-weight:850;line-height:1;color:#c5fff0;text-shadow:0 0 22px rgba(107,237,210,.5)}
+.core-caption{font-size:8px;letter-spacing:.24em;color:#87c9bf}
+.orbit-node{position:absolute;z-index:3;width:10px;height:10px;border-radius:50%;background:#8ff4d9;box-shadow:0 0 16px #68e8c9}
+.node-a{top:32px;left:calc(50% - 5px)}.node-b{bottom:45px;right:37px;width:7px;height:7px;background:#a6c7ff;box-shadow:0 0 15px #a6c7ff}.node-c{bottom:55px;left:38px;width:6px;height:6px}
+.visual-caption{position:absolute;bottom:0;display:flex;align-items:center;gap:10px;color:#89aebc;font-size:8px;font-weight:800;letter-spacing:.2em}
+.visual-bars{height:15px;display:flex;align-items:center;gap:3px}
+.visual-bars i{width:3px;border-radius:4px;background:#70e7cc;animation:signalBars .85s ease-in-out infinite alternate}
+.visual-bars i:nth-child(1),.visual-bars i:nth-child(7){height:5px}.visual-bars i:nth-child(2),.visual-bars i:nth-child(6){height:9px;animation-delay:.15s}.visual-bars i:nth-child(3),.visual-bars i:nth-child(5){height:13px;animation-delay:.3s}.visual-bars i:nth-child(4){height:7px;animation-delay:.45s}
+.grid{gap:14px}
+.stat{min-height:132px;padding:20px 21px;border-radius:18px;background:linear-gradient(145deg,rgba(20,41,62,.97),rgba(13,29,47,.98));border:1px solid rgba(132,178,203,.15);box-shadow:0 14px 36px rgba(0,0,0,.16);animation:riseIn .65s both}
+.stat:before{display:block;width:29px;height:29px;margin-bottom:15px;border-radius:9px;display:grid;place-items:center;background:rgba(95,224,196,.11);color:#86ecd5;font-size:14px;font-weight:800}
+.stat:nth-child(1):before{content:"↗"}.stat:nth-child(2):before{content:"◎"}.stat:nth-child(3):before{content:"＋"}.stat:nth-child(4):before{content:"✳"}
+.stat span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#8fa8bc}
+.stat strong{font-size:31px;line-height:1.1;margin:9px 0;color:#f4fbff;font-weight:750}
+.stat small{font-size:10px;color:#839bb0}
+.section{margin-top:30px}
+.section-head{margin-bottom:14px}
+.section h2{font-size:18px;letter-spacing:-.025em}
+.panel{border-radius:19px;background:linear-gradient(145deg,rgba(17,37,57,.98),rgba(11,27,45,.98));border:1px solid rgba(132,178,203,.15);box-shadow:0 17px 44px rgba(0,0,0,.18);padding:22px}
+.dashboard-footer{margin-top:36px}
+@keyframes liveBlink{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes orbRotate{to{transform:rotate(336deg)}}
+@keyframes coreFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes signalBars{to{transform:scaleY(.35);opacity:.55}}
+@media(max-width:1100px){.app{grid-template-columns:230px minmax(0,1fr)}.dashboard-hero{padding:28px;grid-template-columns:minmax(0,1fr) 270px}.hero-visual{transform:scale(.9)}}
+@media(max-width:800px){.dashboard-hero{grid-template-columns:1fr;min-height:0;padding:28px}.hero-visual{height:190px;transform:scale(.84);margin-top:2px}.top-status{min-width:220px}.top-main{gap:16px}}
+@media(max-width:700px){
+ .app{grid-template-columns:minmax(0,1fr)}
+ .sidebar{padding:12px 15px;gap:10px}
+ .brand{padding:0 2px 10px;border:0}
+ .nav{display:flex;overflow-x:auto}
+ .nav a{padding:9px 12px 9px 34px}
+ .nav a:before{left:10px}
+ .main{padding:16px 14px 28px}
+ .top{margin-bottom:14px;padding-bottom:14px}
+ .top-brandline{margin-bottom:14px}
+ .top-private{font-size:8px;padding:6px 8px}
+ .top-main{display:grid;grid-template-columns:1fr;gap:15px}
+ .top h1{font-size:34px}
+ .top-status{width:100%;min-width:0;padding:12px 15px}
+ .status-orb{width:43px;height:43px;flex-basis:43px}
+ .dashboard-hero{padding:23px 20px;border-radius:20px;gap:0}
+ .hero-copy h2{font-size:29px}
+ .hero-visual{width:100%;height:175px;margin-top:8px}
+ .hero-trust{gap:10px 13px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .stat{min-height:118px;padding:14px}
+ .stat:before{margin-bottom:11px}
+ .stat strong{font-size:25px}
+ .stat span{font-size:9px}
+ .stat small{font-size:9px}
+ .panel{padding:15px}
+ .section-head{align-items:flex-start;flex-direction:column}
+ .dashboard-footer{margin-top:26px}
+}
+@media(max-width:390px){.grid{grid-template-columns:1fr}.hero-actions{display:grid}.hero-action{justify-content:space-between}}
+@media(prefers-reduced-motion:reduce){.live-pulse,.orb-ring,.visual-orbit,.visual-core,.visual-bars i,.mark{animation:none!important}}
+
 </style>
 </head>
 <body>
@@ -46,7 +251,14 @@ section[id],header[id]{scroll-margin-top:112px}
   <div class="sidebar-note">PRIVATE WORKSPACE<br><br>Runs on this computer only. Synced history stays local unless you separately enable cloud media processing.</div>
 </aside>
 <main class="main">
-<header class="top" id="overview"><div><div class="eyebrow">Personal communication workspace</div><h1>Your conversations, in context.</h1><p class="sub">Review selected contacts and the writing patterns CONVOMITRA finds in your own messages.</p></div><div class="pill" id="connection"><span class="dot"></span> Checking connector…</div></header>
+<header class="top" id="overview">
+ <div class="top-brandline"><span class="top-kicker"><span class="live-pulse"></span> PERSONAL AI WORKSPACE</span><span class="top-private">PRIVATE · SELF-HOSTED</span></div>
+ <div class="top-main"><div><div class="eyebrow">YOUR WHATSAPP, WITH CONTEXT</div><h1>Your conversations.<br><span class="headline-accent">Your voice. Your AI.</span></h1><p class="sub">A live workspace for understanding your communication style and managing replies with control.</p></div><div class="top-status"><div class="status-orb"><span class="orb-core"></span><span class="orb-ring ring-one"></span><span class="orb-ring ring-two"></span></div><div class="top-status-copy"><span class="top-status-label">WHATSAPP SESSION</span><strong id="connection"><span class="dot"></span> Checking connector…</strong><small id="heroLiveText">Checking live connection…</small></div></div></div>
+</header>
+<section class="dashboard-hero" aria-label="Workspace overview">
+ <div class="hero-copy"><span class="hero-overline">THE CONVOMITRA WORKSPACE</span><h2>Communication that feels like <em>you.</em></h2><p>Learn from your own conversations. Review every style profile. Keep every automation decision in your hands.</p><div class="hero-actions"><a class="hero-action primary-action" href="#contacts">Manage contacts <span>↗</span></a><a class="hero-action secondary-action" href="#profiles">Explore style profiles <span>→</span></a></div><div class="hero-trust"><span><i></i> Local-first</span><span><i></i> Human-controlled</span><span><i></i> Privacy-focused</span></div></div>
+ <div class="hero-visual" aria-hidden="true"><div class="visual-grid"></div><div class="visual-orbit orbit-a"></div><div class="visual-orbit orbit-b"></div><div class="visual-orbit orbit-c"></div><div class="visual-core"><span class="core-letter">C</span><span class="core-caption">AI CORE</span></div><div class="orbit-node node-a"></div><div class="orbit-node node-b"></div><div class="orbit-node node-c"></div><div class="visual-caption"><span class="visual-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>CONTEXT ENGINE</span></div></div>
+</section>
 <section class="grid">
   <div class="stat"><span>WhatsApp connection</span><strong id="connected">—</strong><small id="owner">Linked-device status</small></div>
   <div class="stat"><span>Synced contacts</span><strong id="contactsCount">—</strong><small>Visible to the local connector</small></div>
@@ -81,10 +293,10 @@ section[id],header[id]{scroll-margin-top:112px}
 </section>
 <section class="section" id="groups"><div class="section-head"><div><h2>Group keyword monitor</h2><div class="meta">Select specific groups, set matching words and a monitoring window. Matching is dry-run only in this build.</div></div><span class="pill" id="groupCount">Loading groups…</span></div><div class="panel"><div class="list" id="groupList"><div class="empty">Loading WhatsApp groups…</div></div></div><div class="panel" style="margin-top:12px"><strong>Recent keyword matches</strong><div class="list" id="groupMatchList" style="margin-top:10px"><div class="empty">No matches recorded yet.</div></div></div><div class="notice">A matching group message is recorded for testing. Private DM delivery is not active yet. Group messages never receive an automatic group reply.</div></section>
 <section class="section" id="profiles">
- <div class="section-head"><div><h2>Writing-style profiles</h2><div class="meta">Evidence comes only from your sent messages in that contact's chat.</div></div><span class="pill">Review before use</span></div>
+ <div class="section-head"><div><h2>Writing-style profiles</h2><div class="meta">Evidence comes only from your sent messages in that contact's chat. Set a relationship such as girlfriend / partner, then choose “my own speaking style” to make suggested replies sound like you.</div></div><span class="pill">Review before use</span></div>
  <div class="panel"><div class="list" id="profileList"><div class="empty">No profiles yet. Select contacts, then sync history.</div></div></div>
 </section>
-<footer class="dashboard-footer"><span class="footer-brand">CONVOMITRA</span><span>Your conversations. Your voice. Your AI.</span><strong>Developed by Subir Sutradhar</strong></footer>
+<footer class="dashboard-footer"><span class="footer-brand">CONVOMITRA</span><span>Your conversations. Your voice. Your AI.</span><strong>© 2026 · Developed by Subir Sutradhar</strong></footer>
 </main>
 </div>
 <button class="back-to-top" id="backToTop" type="button" aria-label="Back to top" title="Back to top">↑</button>
@@ -218,9 +430,9 @@ function renderProfiles(profiles){
   const ul=el('ul','observations');(inf.observations||[]).forEach(v=>ul.append(el('li','',v)));card.append(ul);
   (inf.examples||[]).forEach(sample=>card.append(el('div','samples',sample)));
   const controls=el('div','review-controls');
-  const relation=document.createElement('select');relation.setAttribute('aria-label','Relationship override');['not_set','elder','manager','colleague','friend','close_friend','family','other'].forEach(v=>{const op=el('option','',v.replaceAll('_',' '));op.value=v;relation.append(op)});
+  const relation=document.createElement('select');relation.setAttribute('aria-label','Relationship override');['not_set','elder','manager','colleague','friend','close_friend','partner','family','other'].forEach(v=>{const labels={not_set:'relationship not set',partner:'girlfriend / partner'};const op=el('option','',labels[v]||v.replaceAll('_',' '));op.value=v;relation.append(op)});
   const tone=document.createElement('select');tone.setAttribute('aria-label','Tone override');['not_set','respectful','professional','friendly','casual','playful'].forEach(v=>{const op=el('option','',v.replaceAll('_',' '));op.value=v;tone.append(op)});
-  const lang=document.createElement('select');lang.setAttribute('aria-label','Language override');['not_set','english','hinglish','romanised_bengali','assamese','romanised_assamese','auto'].forEach(v=>{const op=el('option','',v.replaceAll('_',' '));op.value=v;lang.append(op)});
+  const lang=document.createElement('select');lang.setAttribute('aria-label','Language override');['not_set','my_style','english','hinglish','romanised_bengali','assamese','romanised_assamese','auto'].forEach(v=>{const labels={not_set:'language not set',my_style:'my own speaking style'};const op=el('option','',labels[v]||v.replaceAll('_',' '));op.value=v;lang.append(op)});
   relation.value=p.overrides?.relationship||'not_set';tone.value=p.overrides?.tone||'not_set';lang.value=p.overrides?.language||'not_set';
   const save=el('button','primary','Save review');save.addEventListener('click',async()=>{try{const overrides={};if(relation.value!=='not_set')overrides.relationship=relation.value;if(tone.value!=='not_set')overrides.tone=tone.value;if(lang.value!=='not_set')overrides.language=lang.value;await api('/api/profiles/'+encodeURIComponent(p.contact_id)+'/review',{method:'POST',body:JSON.stringify({status:'approved',overrides})});toast('Profile review saved');await refresh()}catch(e){toast(e.message)}});
   controls.append(relation,tone,lang,save);card.append(controls);
@@ -248,6 +460,20 @@ const backToTop=$('backToTop');
 window.addEventListener('scroll',()=>backToTop.classList.toggle('visible',window.scrollY>420),{passive:true});
 backToTop.addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
 refresh();
+async function refreshLiveOverview(){
+ try{
+  const o=await api('/api/overview'),h=o.connector;
+  $('connected').textContent=h.connected?'Connected':'Not linked';
+  $('owner').textContent=h.ownerJid?'Device: '+h.ownerJid:'Waiting for QR pairing';
+  $('contactsCount').textContent=o.synced_contacts;
+  $('candidateCount').textContent=o.candidate_contacts;
+  $('pendingCount').textContent=o.profiles_pending;
+  $('profileCount').textContent=o.profiles_ready+' inferred profiles';
+  $('connection').innerHTML='<span class="dot '+(h.connected?'ok':'warn')+'"></span> '+(h.connected?'WhatsApp linked':'WhatsApp not linked');
+  $('heroLiveText').textContent=h.connected?'Linked device is online':'Waiting for WhatsApp connection';
+ }catch(_){$('heroLiveText').textContent='Live status temporarily unavailable'}
+}
+refreshLiveOverview();setInterval(refreshLiveOverview,15000);
 async function refreshPairing(){try{renderPairing(await api('/api/pairing'))}catch(e){$('pairingTitle').textContent='Connector unavailable';$('pairingHelp').textContent=e.message}}
 setInterval(refreshPairing,1500);
 </script>
