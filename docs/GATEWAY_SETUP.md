@@ -20,9 +20,8 @@ Do not expose ports 8780, 8765, or any dynamically allocated tenant port.
 From the repository root:
 
 ```bash
-git fetch origin
-git checkout feature/invite-only-multitenant-foundation
-git pull --ff-only origin feature/invite-only-multitenant-foundation
+git switch main
+git pull --ff-only origin main
 source .venv/bin/activate
 python -m pip install -e ".[dev]"
 cd whatsapp-connector
