@@ -58,33 +58,23 @@ def test_invited_accounts_get_separate_runtime_roots_and_ports(tmp_path, monkeyp
     assert first.proxy_token != second.proxy_token
 
 
-def test_tenant_dashboard_proxy_requires_its_private_token(tmp_path, monkeypatch):
-    import importlib
-    import sys
+def test_tenant_dashboard_proxy_requires_its_private_token(monkeypatch):
     from types import SimpleNamespace
 
-    token = "tenant-proxy-secret-" + "x" * 40
-    monkeypatch.setenv("CONVOMITRA_GATEWAY_PROXY_MODE", "true")
-    monkeypatch.setenv("CONVOMITRA_GATEWAY_PROXY_TOKEN", token)
-    monkeypatch.setenv("CONVOMITRA_APP_DB", str(tmp_path / "tenant.sqlite3"))
-    monkeypatch.setenv("CONVOMITRA_DISABLE_PROJECT_DOTENV", "true")
-    previous = sys.modules.pop("convomitra.dashboard", None)
-    try:
-        dashboard = importlib.import_module("convomitra.dashboard")
-        valid = SimpleNamespace(headers={"X-Convomitra-Gateway-Token": token})
-        invalid = SimpleNamespace(headers={"X-Convomitra-Gateway-Token": "wrong"})
-        assert dashboard._gateway_proxy_allowed(valid)
-        assert not dashboard._gateway_proxy_allowed(invalid)
-        assert dashboard.DashboardHandler._require_admin(valid)["role"] == "admin"
-        denied = []
-        invalid._json = lambda status, payload: denied.append((status, payload))
-        assert dashboard.DashboardHandler._require_admin(invalid) is None
-        assert denied[0][0] == 403
-    finally:
-        sys.modules.pop("convomitra.dashboard", None)
-        if previous is not None:
-            sys.modules["convomitra.dashboard"] = previous
+    from convomitra import dashboard
 
+    token = "tenant-proxy-secret-" + "x" * 40
+    monkeypatch.setattr(dashboard, "GATEWAY_PROXY_MODE", True)
+    monkeypatch.setattr(dashboard, "GATEWAY_PROXY_TOKEN", token)
+    valid = SimpleNamespace(headers={"X-Convomitra-Gateway-Token": token})
+    invalid = SimpleNamespace(headers={"X-Convomitra-Gateway-Token": "wrong"})
+    assert dashboard._gateway_proxy_allowed(valid)
+    assert not dashboard._gateway_proxy_allowed(invalid)
+    assert dashboard.DashboardHandler._require_admin(valid)["role"] == "admin"
+    denied = []
+    invalid._json = lambda status, payload: denied.append((status, payload))
+    assert dashboard.DashboardHandler._require_admin(invalid) is None
+    assert denied[0][0] == 403
 
 def test_child_environment_does_not_inherit_api_secrets(tmp_path, monkeypatch):
     gateway = _gateway(tmp_path, monkeypatch)
