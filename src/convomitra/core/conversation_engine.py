@@ -170,6 +170,12 @@ def build_prompt(
             "appropriate.",
             "When language preference is auto, follow the latest inbound message's "
             "language and script where possible.",
+            "When language preference is my_style, write in the owner's own observed "
+            "language mix, script, vocabulary, message length, punctuation, and emoji habits "
+            "from owner-authored examples in this same contact chat. Do not simply copy the "
+            "contact's language or imitate the contact. Keep the meaning clear and use the "
+            "owner's usual natural register; if evidence is weak, use simple language and "
+            "avoid pretending a language preference is known.",
             "For Bengali and Romanised Bengali, match the contact's own register, "
                 "pronouns, vocabulary, regional wording, and verb conjugations. If the contact "
                 "uses tui/tor/koris forms, reply naturally in that informal register; if they "
