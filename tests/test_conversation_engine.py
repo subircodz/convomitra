@@ -236,6 +236,43 @@ def test_duplicate_inbound_is_not_generated_twice(tmp_path) -> None:
     assert len(generator.prompts) == 1
 
 
+def test_partner_profile_and_my_style_preference_reach_prompt(tmp_path) -> None:
+    from convomitra.core.communication import LanguagePreference
+    database = tmp_path / "partner.sqlite3"
+    approved = ApprovedContactStore(database)
+    approved.approve("contact-1")
+    profiles = ContactProfileStore(database)
+    profile = ContactCommunicationProfile.for_relationship("contact-1", Relationship.PARTNER)
+    profiles.save(ContactCommunicationProfile(
+        contact_id=profile.contact_id, relationship=profile.relationship,
+        tone=profile.tone, language=LanguagePreference.MY_STYLE,
+        allow_humour=profile.allow_humour, allow_teasing=profile.allow_teasing,
+        allow_reactions=profile.allow_reactions, autonomy=profile.autonomy,
+    ))
+    history = ConversationHistoryStore(database)
+    history.add_message(
+        provider="test", contact_id="contact-1",
+        message=ConversationMessage(
+            message_id="owner-style", sender_id="owner", text="Ami eibhabei kotha kou 😄",
+            sent_at=datetime(2026, 12, 3, tzinfo=UTC), is_from_owner=True,
+        ),
+    )
+    generator = FakeGenerator(json.dumps({"action": "no_response", "reason": "test"}))
+    engine = ConversationEngine(
+        provider="test", approved_contacts=approved, profiles=profiles,
+        history=history, generator=generator,
+    )
+    engine.draft_for_inbound(
+        make_message("partner-inbound", "contact-1", "How was your day?", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    prompt = generator.prompts[0]
+    assert '"relationship": "partner"' in prompt
+    assert '"language_preference": "my_style"' in prompt
+    assert "owner's own observed" in prompt
+    assert "Ami eibhabei kotha kou" in prompt
+
+
 def test_profile_language_preference_is_passed_to_model(tmp_path) -> None:
     engine, generator = setup_engine(tmp_path, {"action": "no_response"})
     profile = ContactCommunicationProfile.for_relationship("contact-1", Relationship.ELDER)
