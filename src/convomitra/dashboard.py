@@ -315,15 +315,34 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 with _OAUTH_LOCK:
                     _OAUTH_PENDING[state] = (nonce, int(datetime.now(UTC).timestamp()) + 600)
                 target = AUTH.google_authorize_url(state, nonce)
-                return self._redirect(target)
+                self.send_response(302)
+                self.send_header(
+                    "Set-Cookie",
+                    "convomitra_oauth_state=" + state
+                    + "; Path=/auth/google/callback; HttpOnly; SameSite=Lax; Secure; Max-Age=600",
+                )
+                self.send_header("Location", target)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
             except AuthError as exc:
                 return self._json(503, {"error": str(exc)})
         if route == "/auth/google/callback":
             state = query.get("state", [""])[0]
             code = query.get("code", [""])[0]
+            oauth_cookie = SimpleCookie()
+            try:
+                oauth_cookie.load(self.headers.get("Cookie", ""))
+                cookie_state = oauth_cookie.get("convomitra_oauth_state")
+                cookie_state = cookie_state.value if cookie_state else ""
+            except Exception:
+                cookie_state = ""
             with _OAUTH_LOCK:
                 pending = _OAUTH_PENDING.pop(state, None)
-            if not pending or pending[1] < int(datetime.now(UTC).timestamp()) or not code:
+            if (
+                not pending or pending[1] < int(datetime.now(UTC).timestamp())
+                or not code or not cookie_state or not secrets.compare_digest(cookie_state, state)
+            ):
                 return self._redirect("/login?google=failed")
             try:
                 id_token = AUTH.exchange_google_code(code)
