@@ -30,6 +30,46 @@ a{color:inherit}.wrap{width:min(1160px,calc(100% - 48px));margin:auto}
 .float-chip{position:absolute;z-index:3;pointer-events:none;padding:12px 15px;border:1px solid #a1c3d02c;border-radius:13px;background:#10243aee;box-shadow:0 15px 40px #0005;backdrop-filter:blur(12px);animation:float 6s ease-in-out infinite}.float-chip b{display:block;font-size:11px}.float-chip small{display:block;color:#91a8bc;font-size:9px;margin-top:2px}.chip-one{top:38px;right:-12px}.chip-two{bottom:36px;left:-12px;animation-delay:-2s}.chip-icon{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#72d9cc1b;color:var(--mint);margin-right:7px;font-size:11px;vertical-align:middle}
 .principles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:12px 0 64px}.principle{display:flex;gap:13px;align-items:flex-start;padding:19px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#13243a99,#0d1a2a99)}.principle-icon{flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:#72d9cc16;color:var(--mint);display:grid;place-items:center;font-size:15px}.principle b{display:block;font-size:13px;margin:1px 0 4px}.principle p{color:var(--muted);font-size:11px;margin:0;line-height:1.6}
 .footer{border-top:1px solid var(--line);padding:23px 0 30px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:11px}.footer strong{color:#e1eaf5}
+
+/* One-page product story */
+html{scroll-behavior:smooth;scroll-padding-top:26px}
+.navlinks .nav-anchor{border-color:transparent;color:#a9bdce}
+.section{padding:76px 0;border-top:1px solid var(--line)}
+.section-kicker{color:var(--mint);font-size:10px;font-weight:850;letter-spacing:.2em;text-transform:uppercase}
+.section-title{font-size:clamp(30px,4vw,46px);line-height:1.12;letter-spacing:-.045em;margin:13px 0}
+.section-intro{max-width:650px;color:var(--muted);line-height:1.8;margin:0}
+.feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:32px}
+.feature-card{min-height:190px;padding:23px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#142940aa,#0d1b2bbb);transition:transform .2s,border-color .2s}
+.feature-card:hover{transform:translateY(-4px);border-color:#72d9cc66}
+.feature-card .feature-icon{width:39px;height:39px;border-radius:12px;display:grid;place-items:center;background:#72d9cc18;color:var(--mint);font-size:17px}
+.feature-card h3{font-size:16px;margin:17px 0 7px}
+.feature-card p{font-size:12px;color:var(--muted);line-height:1.75;margin:0}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-top:32px;counter-reset:step}
+.step{padding:21px;border:1px solid var(--line);border-radius:16px;background:#ffffff04;counter-increment:step}
+.step:before{content:"0" counter(step);color:var(--mint);font-size:11px;font-weight:850;letter-spacing:.15em}
+.step h3{font-size:14px;margin:13px 0 6px}
+.step p{font-size:11px;color:var(--muted);line-height:1.7;margin:0}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center;margin-top:34px}
+.story-panel{padding:27px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(145deg,#173149aa,#102033aa)}
+.story-panel h3{font-size:18px;margin:0 0 9px}
+.story-panel p{font-size:12px;color:var(--muted);line-height:1.8;margin:0}
+.pill-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:17px}
+.pill{border:1px solid #72d9cc33;background:#72d9cc0d;color:#b8e9e1;border-radius:999px;padding:7px 11px;font-size:10px}
+.control-list{display:grid;gap:13px;margin-top:21px}
+.control-item{display:flex;gap:12px;align-items:flex-start}
+.control-item i{font-style:normal;width:25px;height:25px;flex:0 0 25px;border-radius:8px;background:#72d9cc17;color:var(--mint);display:grid;place-items:center;font-size:12px}
+.control-item b{font-size:12px;display:block}
+.control-item small{font-size:11px;color:var(--muted);display:block;margin-top:2px}
+.callout{margin:24px 0 70px;padding:35px;border:1px solid #72d9cc3b;border-radius:22px;background:radial-gradient(ellipse at 85% 0,#1c6b6544,transparent 55%),linear-gradient(135deg,#142b40,#0e1b2c);display:flex;align-items:center;justify-content:space-between;gap:25px}
+.callout h2{font-size:clamp(25px,3vw,36px);line-height:1.15;letter-spacing:-.04em;margin:0 0 9px}
+.callout p{color:var(--muted);font-size:13px;margin:0;max-width:570px;line-height:1.7}
+.faq{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:27px}
+.faq details{padding:17px 18px;border:1px solid var(--line);border-radius:14px;background:#ffffff04}
+.faq summary{cursor:pointer;font-size:12px;font-weight:750}
+.faq p{font-size:11px;line-height:1.7;color:var(--muted);margin:10px 0 0}
+@media(max-width:900px){.navlinks .nav-anchor{display:none}.feature-grid{grid-template-columns:repeat(2,1fr)}.steps{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.section{padding:55px 0}.feature-grid,.steps,.split,.faq{grid-template-columns:1fr}.feature-card{min-height:0}.callout{display:block;padding:25px}.callout .actions{margin-top:20px}}
+
 @keyframes float{0%,100%{transform:translateY(0) perspective(1100px) rotateY(-5deg) rotateX(2deg)}50%{transform:translateY(-9px) perspective(1100px) rotateY(-5deg) rotateX(2deg)}}
 @media(max-width:900px){.hero{grid-template-columns:1fr;gap:12px;padding-top:62px}.copy{max-width:720px}.showcase{min-height:500px}.principles{grid-template-columns:1fr}.chip-one{right:5%}.chip-two{left:3%}}
 @media(max-width:560px){.wrap{width:min(100% - 32px,1160px)}.nav{height:78px}.brand small{display:none}.navlinks{gap:7px}.navlinks a{padding:9px 11px;font-size:11px}.hero{padding:49px 0 42px}.hero h1{font-size:clamp(40px,12vw,58px)}.showcase{min-height:430px;margin:0 -4px}.product-window{transform:none;width:100%;border-radius:17px;animation:none}.orbit{width:330px;height:330px}.aura{width:320px;height:320px}.window-body{padding:14px}.chip-one{top:5px;right:0}.chip-two{bottom:7px;left:0}.float-chip{padding:9px 11px}.principles{padding-bottom:42px}.footer{font-size:10px}}
@@ -39,7 +79,7 @@ a{color:inherit}.wrap{width:min(1160px,calc(100% - 48px));margin:auto}
 <body>
 <header class="wrap nav">
 <a class="brand" href="/"><span class="mark" aria-hidden="true">C</span><span><strong>CONVOMITRA</strong><small>Your conversations. Your voice. Your AI.</small></span></a>
-<nav class="navlinks" aria-label="Account"><a href="/login">Sign in</a><a class="primary" href="/signup">Create account</a></nav>
+<nav class="navlinks" aria-label="Main navigation"><a class="nav-anchor" href="#features">Features</a><a class="nav-anchor" href="#how-it-works">How it works</a><a class="nav-anchor" href="#control">Your control</a><a href="/login">Sign in</a><a class="primary" href="/signup">Create account</a></nav>
 </header>
 <main class="wrap">
 <section class="hero">
@@ -72,6 +112,57 @@ a{color:inherit}.wrap{width:min(1160px,calc(100% - 48px));margin:auto}
 </div>
 </div>
 </div>
+</section>
+<section class="section" id="features">
+<div class="section-kicker">Built around real conversations</div>
+<h2 class="section-title">More than quick replies.<br><span style="color:var(--mint)">A workspace that understands your style.</span></h2>
+<p class="section-intro">CONVOMITRA brings your WhatsApp conversations, contact preferences and reply assistance into one private workspace. You choose what gets reviewed and what happens next.</p>
+<div class="feature-grid">
+<article class="feature-card"><span class="feature-icon">✦</span><h3>Personal communication style</h3><p>Build contact-specific profiles from reviewed conversations. Shape suggestions around your usual language, expressions, tone and emoji habits.</p></article>
+<article class="feature-card"><span class="feature-icon">◈</span><h3>Conversation history</h3><p>Use synced conversation context to make suggestions more relevant. Review and manage contact history in your workspace.</p></article>
+<article class="feature-card"><span class="feature-icon">♡</span><h3>Someone special</h3><p>Create a partner profile for a real contact. Replies learn your way of speaking to them, not an invented version of their personality.</p></article>
+<article class="feature-card"><span class="feature-icon">▦</span><h3>Contact and group workflows</h3><p>Review individual contacts, manage style profiles and work with supported group monitoring settings.</p></article>
+<article class="feature-card"><span class="feature-icon">⌁</span><h3>Human-led reply assistance</h3><p>Get suggestions that you can review. Your approval settings and automation mode remain separate controls.</p></article>
+<article class="feature-card"><span class="feature-icon">◉</span><h3>One place to manage it</h3><p>See connection status, contact reviews, profiles, history sync and automation settings from the dashboard.</p></article>
+</div>
+</section>
+<section class="section" id="how-it-works">
+<div class="section-kicker">A clear workflow</div>
+<h2 class="section-title">You stay in the loop.<br><span style="color:var(--mint)">At every step.</span></h2>
+<p class="section-intro">The workflow is designed around review and control, not blindly sending messages.</p>
+<div class="steps">
+<article class="step"><h3>Connect your WhatsApp</h3><p>Run your private connector and pair the WhatsApp account you want to use.</p></article>
+<article class="step"><h3>Review your contacts</h3><p>Choose which contacts to review and which conversation history is relevant.</p></article>
+<article class="step"><h3>Shape your profiles</h3><p>Set communication preferences and refine how suggested replies should sound.</p></article>
+<article class="step"><h3>Choose your boundaries</h3><p>Set the operating mode, schedule and contact approvals before automation can act.</p></article>
+</div>
+</section>
+<section class="section" id="control">
+<div class="section-kicker">Personal, not careless</div>
+<h2 class="section-title">Your conversations.<br><span style="color:var(--mint)">Your boundaries.</span></h2>
+<div class="split">
+<div><p class="section-intro">A useful assistant should make its limits clear. CONVOMITRA keeps important decisions visible so you can decide how much help you want.</p>
+<div class="control-list">
+<div class="control-item"><i>✓</i><span><b>Contact approval</b><small>Review contacts separately before they become eligible.</small></span></div>
+<div class="control-item"><i>✓</i><span><b>Manual, automatic or paused</b><small>Choose the operating mode instead of treating every reply the same.</small></span></div>
+<div class="control-item"><i>✓</i><span><b>Schedule and daily limits</b><small>Keep time windows and sending limits as additional safeguards.</small></span></div>
+<div class="control-item"><i>✓</i><span><b>Self-hosted setup</b><small>The connector and conversation data are designed to run on your own machine.</small></span></div>
+</div></div>
+<div class="story-panel"><div class="section-kicker">A personal profile</div><h3>For someone special. ❤️</h3><p>Set up a real partner contact profile and teach CONVOMITRA how you normally speak to them. Keep your own expressions, language mix and natural tone. It is reply assistance, not a relationship simulator and not a claim to know what another person feels.</p><div class="pill-row"><span class="pill">Your language mix</span><span class="pill">Your expressions</span><span class="pill">Your tone</span><span class="pill">Your choice</span></div></div>
+</div>
+</section>
+<section class="section" id="questions">
+<div class="section-kicker">Good to know</div><h2 class="section-title">A few straight answers.</h2>
+<div class="faq">
+<details><summary>Does it send messages without my permission?</summary><p>Manual mode does not send automatically. Automatic mode is still subject to the configured contact approvals, schedule and daily limits. Review your settings before enabling it.</p></details>
+<details><summary>Does the partner profile copy how she speaks?</summary><p>No. Its purpose is to shape suggestions in your own communication style when you speak with that contact. It should not infer private thoughts or feelings.</p></details>
+<details><summary>Is this a cloud WhatsApp service?</summary><p>The current design is self-hosted: the connector and conversation data run on your machine. Public access and hosting require careful security configuration.</p></details>
+<details><summary>Can I use it if my computer is off?</summary><p>The local connector needs your machine running. If it is switched off, WhatsApp connection and related features will be unavailable.</p></details>
+</div>
+</section>
+<section class="callout">
+<div><h2>Make every reply feel more like you.</h2><p>Bring your conversations, communication preferences and controls into one workspace. Start with a profile, review the details and decide what happens next.</p></div>
+<div class="actions"><a class="cta primary" href="/signup">Create your account ↗</a><a class="cta" href="/login">Sign in</a></div>
 </section>
 <section class="principles" aria-label="Core principles">
 <article class="principle"><span class="principle-icon">✧</span><div><b>Your voice, not a generic bot</b><p>Reviewed communication preferences help shape more personal suggested replies.</p></div></article>
