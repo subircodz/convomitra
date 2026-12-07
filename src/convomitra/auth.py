@@ -90,6 +90,13 @@ class AuthStore:
                     ON auth_sessions(expires_at);
                 CREATE INDEX IF NOT EXISTS idx_auth_verifications_expiry
                     ON auth_verifications(expires_at);
+                CREATE TABLE IF NOT EXISTS auth_login_attempts (
+                    email_hash TEXT NOT NULL,
+                    attempted_at INTEGER NOT NULL,
+                    succeeded INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE INDEX IF NOT EXISTS idx_auth_attempts_email_time
+                    ON auth_login_attempts(email_hash, attempted_at);
             """)
             db.execute("PRAGMA foreign_keys=ON")
 
@@ -147,7 +154,13 @@ class AuthStore:
                 )
             except sqlite3.IntegrityError as exc:
                 raise AuthError("An account with this email already exists. Sign in instead.") from exc
-        self._send_verification(email, name, token)
+        try:
+            self._send_verification(email, name, token)
+        except Exception as exc:
+            with self._connect() as db:
+                db.execute("DELETE FROM auth_verifications WHERE user_id=?", (user_id,))
+                db.execute("DELETE FROM auth_users WHERE id=?", (user_id,))
+            raise AuthError("Verification email could not be sent. Check the mail configuration and try again.") from exc
         return "Check your email for the verification link."
 
     def _send_verification(self, email: str, name: str, token: str) -> None:
@@ -196,12 +209,28 @@ class AuthStore:
 
     def authenticate_password(self, email: str, password: str) -> dict:
         email = _email(email)
+        email_key = _hash_token(email)
+        now = _now()
         with self._connect() as db:
+            db.execute("DELETE FROM auth_login_attempts WHERE attempted_at<?", (now - 86400,))
+            attempts = db.execute(
+                "SELECT COUNT(*) AS count FROM auth_login_attempts WHERE email_hash=? AND attempted_at>?",
+                (email_key, now - 900),
+            ).fetchone()["count"]
+            if attempts >= 10:
+                raise AuthError("Too many sign-in attempts. Wait 15 minutes and try again.")
             row = db.execute("SELECT * FROM auth_users WHERE email=?", (email,)).fetchone()
         if row is None or not row["password_hash"] or not self._password_matches(
             password, row["password_hash"]
         ):
+            with self._connect() as db:
+                db.execute(
+                    "INSERT INTO auth_login_attempts(email_hash,attempted_at,succeeded) VALUES (?,?,0)",
+                    (email_key, now),
+                )
             raise AuthError("Email or password is incorrect.")
+        with self._connect() as db:
+            db.execute("DELETE FROM auth_login_attempts WHERE email_hash=?", (email_key,))
         if not row["email_verified"]:
             raise AuthError("Verify your email before signing in.")
         return self._public_user(row)
@@ -268,7 +297,14 @@ class AuthStore:
     def _public_user(row: sqlite3.Row) -> dict:
         return {
             "id": row["id"], "name": row["name"], "email": row["email"],
-            "role": row["role"], "email_verified": bool(row["email_verified"]),
+            "role": (
+                "admin"
+                if os.environ.get("CONVOMITRA_ADMIN_EMAIL", "").strip().lower()
+                == str(row["email"]).lower()
+                and os.environ.get("CONVOMITRA_ADMIN_EMAIL", "").strip()
+                else "user"
+            ),
+            "email_verified": bool(row["email_verified"]),
         }
 
     def create_session(self, user: dict) -> str:
