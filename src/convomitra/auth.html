@@ -3,38 +3,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101c2c">
-<title>Sign in · CONVOMITRA</title>
+<meta name="theme-color" content="#080d18">
+<meta name="description" content="Sign in or create your CONVOMITRA account.">
+<title>Welcome · CONVOMITRA</title>
 <style>
-:root{color-scheme:dark;--ink:#101c2c;--panel:#172a3a;--line:#314858;--mint:#38d6b0;--teal:#168d83;--muted:#a8bac0;--white:#f4faf8}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0%,#214458 0%,#101c2c 58%);color:var(--white);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-.card{width:min(100%,440px);padding:34px;border:1px solid var(--line);border-radius:24px;background:rgba(23,42,58,.96);box-shadow:0 28px 90px #06111c88}
-.brand{display:flex;align-items:center;gap:13px;margin-bottom:28px}.mark{width:48px;height:48px;border-radius:15px;background:linear-gradient(145deg,var(--teal),var(--mint));display:grid;place-items:center;color:#071b25;font-size:23px;font-weight:950}.brand strong{display:block;letter-spacing:.15em}.brand small{color:var(--muted)}h1{font-size:25px;margin:0 0 5px}.intro{color:var(--muted);margin:0 0 22px}.google,.submit,.switch{width:100%;border-radius:12px;padding:12px 15px;font:inherit;font-weight:750;cursor:pointer}.google{background:#fff;color:#202b32;border:0;display:flex;justify-content:center;align-items:center;gap:10px;text-decoration:none}.google-mark{font-weight:900;font-size:18px;color:#4285f4}.divider{display:flex;align-items:center;gap:12px;color:#8fa3aa;font-size:12px;margin:20px 0}.divider:before,.divider:after{content:"";height:1px;background:var(--line);flex:1}label{display:block;color:#c3d0d2;font-size:12px;font-weight:700;margin:13px 0 5px}input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f202e;color:white;font:inherit}input:focus{outline:2px solid var(--mint);outline-offset:2px}.submit{margin-top:18px;background:var(--teal);color:white;border:0}.switch{margin-top:12px;background:transparent;border:1px solid var(--line);color:#d4e3df}.message{display:none;padding:11px 12px;border-radius:10px;margin:14px 0;font-size:13px;background:#203f48;color:#c6fff0;overflow-wrap:anywhere}.message.error{background:#4b2b34;color:#ffd9de}.fine{font-size:11px;color:#91a7ad;margin-top:16px}.footer{border-top:1px solid var(--line);margin-top:26px;padding-top:17px;text-align:center;color:#9eb1b5;font-size:12px}.footer b{display:block;color:#eaf5f1;letter-spacing:.12em}.hidden{display:none!important}
-@media(max-width:480px){.card{padding:25px 20px}}
+:root{color-scheme:dark;--bg:#080d18;--panel:#101a2a;--panel2:#142238;--line:#263950;--text:#f4f7ff;--muted:#9baac0;--mint:#67e4cf;--blue:#7daaff;--danger:#ff9ca9}
+*{box-sizing:border-box}html{min-height:100%;background:var(--bg)}body{margin:0;min-height:100vh;color:var(--text);font:15px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 18% 12%,#16384b88,transparent 38%),radial-gradient(ellipse at 88% 80%,#202b5880,transparent 38%),var(--bg);overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.17;background-image:linear-gradient(#7d9ab30c 1px,transparent 1px),linear-gradient(90deg,#7d9ab30c 1px,transparent 1px);background-size:54px 54px;mask-image:linear-gradient(to bottom,black,transparent 90%)}
+.ambient{position:fixed;width:440px;height:440px;border-radius:50%;filter:blur(85px);opacity:.15;pointer-events:none;animation:drift 16s ease-in-out infinite alternate}.ambient.one{background:#1dd8bd;top:-180px;left:-130px}.ambient.two{background:#5b75ff;right:-170px;bottom:-180px;animation-delay:-7s}
+@keyframes drift{to{transform:translate(70px,55px) scale(1.18)}}@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}@keyframes pulse{0%,100%{opacity:.65;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}@keyframes orbit{to{transform:rotate(360deg)}}@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}@keyframes shimmer{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+a{color:inherit}.shell{width:min(1160px,calc(100% - 48px));min-height:100vh;margin:auto;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(390px,.92fr);gap:clamp(42px,7vw,100px);align-items:center;padding:36px 0}
+.story{position:relative;min-height:640px;display:flex;flex-direction:column;justify-content:space-between;padding:20px 0;animation:rise .8s both}.brand{display:flex;align-items:center;gap:13px;text-decoration:none;width:max-content}.brand-mark{width:48px;height:48px;display:grid;place-items:center;border-radius:16px;background:linear-gradient(145deg,#1b8e8a,#70f0d6);color:#061a22;font-weight:950;font-size:24px;box-shadow:0 8px 34px #39d6bd35}.brand-name{font-size:14px;font-weight:850;letter-spacing:.19em}.brand-tag{display:block;color:#8fa4b8;font-size:11px;letter-spacing:.025em;margin-top:1px}
+.story-copy{max-width:610px;margin:54px 0 32px}.eyebrow{display:flex;align-items:center;gap:10px;color:var(--mint);font-size:11px;font-weight:850;letter-spacing:.2em;text-transform:uppercase}.eyebrow:before{content:"";width:25px;height:1px;background:var(--mint)}h1{font-size:clamp(44px,5.4vw,70px);line-height:1.04;letter-spacing:-.055em;margin:22px 0 20px;font-weight:760}h1 span{background:linear-gradient(100deg,#77efdb,#a4baff 55%,#d0aaff);background-size:200% auto;background-clip:text;-webkit-background-clip:text;color:transparent;animation:shimmer 7s linear infinite}.story-copy p{max-width:510px;color:#a6b5c8;font-size:16px;line-height:1.8;margin:0}
+.visual{height:245px;position:relative;max-width:540px;border:1px solid #31445a88;border-radius:26px;overflow:hidden;background:linear-gradient(135deg,#122438bb,#0b1424dd);box-shadow:0 30px 90px #0005,inset 0 1px #ffffff0d}.visual:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,#5ee6d11b,transparent 42%),linear-gradient(120deg,transparent 30%,#ffffff05 50%,transparent 70%)}.visual-label{position:absolute;top:18px;left:20px;color:#91a9be;font-size:10px;letter-spacing:.17em;font-weight:800}.core{position:absolute;width:112px;height:112px;left:50%;top:52%;transform:translate(-50%,-50%);border-radius:34px;background:linear-gradient(145deg,#1a938d,#68e8d2);display:grid;place-items:center;color:#06232a;font-size:50px;font-weight:950;box-shadow:0 0 55px #42dfc344;animation:pulse 4s ease-in-out infinite}.ring{position:absolute;left:50%;top:52%;width:190px;height:190px;border:1px solid #75e8d533;border-radius:50%;transform:translate(-50%,-50%)}.ring.r2{width:270px;height:270px;border-style:dashed;border-color:#85aaff35;animation:orbit 32s linear infinite}.ring.r3{width:340px;height:340px;border-color:#75e8d51a}.node{position:absolute;width:9px;height:9px;border-radius:50%;background:#8ef4df;box-shadow:0 0 18px #8ef4df}.node.n1{left:calc(50% - 94px);top:52%}.node.n2{left:calc(50% + 129px);top:30%;background:#a6bcff;box-shadow:0 0 18px #a6bcff}.node.n3{left:calc(50% + 70px);top:90%;background:#d0aaff;box-shadow:0 0 18px #d0aaff}
+.float-chip{position:absolute;padding:9px 12px;border-radius:12px;border:1px solid #40556b88;background:#101d2ddd;backdrop-filter:blur(12px);font-size:10px;color:#d9e7f4;box-shadow:0 12px 30px #0004;animation:float 5s ease-in-out infinite}.float-chip b{color:var(--mint);font-weight:800}.chip-a{left:20px;bottom:25px}.chip-b{right:20px;top:64px;animation-delay:-2s}.story-foot{color:#6f839a;font-size:11px;margin-top:24px}.story-foot strong{color:#aebdd0;font-weight:650}
+.auth-wrap{width:100%;max-width:450px;justify-self:end;animation:rise .75s .12s both}.auth-card{position:relative;padding:clamp(26px,3.5vw,38px);border:1px solid #34465caa;border-radius:25px;background:linear-gradient(155deg,#15243aee,#0e1929f5);box-shadow:0 32px 100px #0007,inset 0 1px #ffffff0c;backdrop-filter:blur(22px)}.auth-card:before{content:"";position:absolute;inset:-1px;border-radius:25px;padding:1px;background:linear-gradient(135deg,#73e8d355,transparent 38%,#93aaff33 75%,transparent);mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;pointer-events:none}
+.mobile-brand{display:none}.auth-kicker{color:var(--mint);font-size:10px;letter-spacing:.18em;font-weight:850;text-transform:uppercase;margin-bottom:10px}h2{font-size:29px;letter-spacing:-.04em;margin:0 0 6px}.intro{color:var(--muted);font-size:13px;margin:0 0 24px}.google,.submit,.switch{width:100%;min-height:49px;border-radius:12px;padding:12px 15px;font:inherit;font-size:13px;font-weight:760;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s,background .2s}.google{display:flex;align-items:center;justify-content:center;gap:11px;background:#f7f9fc;color:#172337;border:1px solid #fff;text-decoration:none}.google:hover{transform:translateY(-2px);box-shadow:0 10px 25px #0004;background:#fff}.google-mark{font-size:18px;font-weight:900;background:conic-gradient(from -45deg,#4285f4 0 25%,#34a853 0 50%,#fbbc05 0 75%,#ea4335 0);background-clip:text;-webkit-background-clip:text;color:transparent}.divider{display:flex;align-items:center;gap:13px;color:#778ba2;font-size:9px;font-weight:800;letter-spacing:.16em;margin:22px 0}.divider:before,.divider:after{content:"";height:1px;background:linear-gradient(90deg,transparent,#34475c);flex:1}.divider:after{transform:rotate(180deg)}
+.field{margin-top:14px}.field label{display:flex;justify-content:space-between;color:#c5d2e1;font-size:11px;font-weight:750;margin:0 0 7px}.field input{width:100%;height:48px;padding:0 14px;border-radius:11px;border:1px solid #33465d;background:#0a1422;color:#f4f7ff;font:inherit;font-size:13px;outline:none;transition:border-color .2s,box-shadow .2s}.field input::placeholder{color:#647990}.field input:focus{border-color:#6be3d0;box-shadow:0 0 0 3px #67e4cf19}.submit{margin-top:20px;border:1px solid #6ce5d1;background:linear-gradient(100deg,#42cbb8,#77ead5);color:#06252a;box-shadow:0 8px 24px #37d3b52a}.submit:hover{transform:translateY(-2px);box-shadow:0 13px 30px #37d3b544}.submit:disabled{opacity:.65;cursor:wait;transform:none}.switch{margin-top:10px;background:#ffffff05;border:1px solid #34475c;color:#d2deeb}.switch:hover{border-color:#6c8ca8;background:#ffffff0a}
+.message{display:none;padding:12px 13px;border-radius:11px;margin:15px 0 0;font-size:12px;background:#123d3a;color:#baffed;border:1px solid #277c6e;overflow-wrap:anywhere}.message.error{background:#482530;color:#ffd5dc;border-color:#874351}.fine{font-size:10px;line-height:1.6;color:#8295aa;margin:15px 0 0}.secure-note{display:flex;align-items:center;gap:7px;color:#8197ad;font-size:10px;margin-top:19px}.secure-note svg{width:13px;height:13px;color:var(--mint)}.footer{border-top:1px solid #34475b;margin-top:23px;padding-top:17px;text-align:center;color:#8093a8;font-size:10px}.footer b{display:block;color:#c8d6e5;letter-spacing:.17em;font-size:10px;margin-bottom:3px}.back{display:inline-block;margin-top:14px;color:#8fa6bc;font-size:11px;text-decoration:none}.back:hover{color:var(--mint)}.hidden{display:none!important}
+@media(max-width:900px){.shell{grid-template-columns:1fr;max-width:520px;gap:25px;padding:25px 0 35px}.story{min-height:auto;padding:0}.story-copy{margin:38px 0 20px}.story-copy h1{font-size:clamp(40px,9vw,58px)}.visual,.story-foot{display:none}.auth-wrap{justify-self:stretch;max-width:none}.auth-card{padding:27px}.mobile-brand{display:flex;margin-bottom:24px}.story>.brand{display:none}}
+@media(max-width:480px){.shell{width:calc(100% - 28px);padding-top:16px}.story-copy{margin:24px 0 18px}.story-copy h1{font-size:40px}.story-copy p{font-size:14px}.auth-card{padding:23px 19px;border-radius:20px}h2{font-size:26px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
-<main class="card">
-  <div class="brand"><div class="mark">C</div><div><strong>CONVOMITRA</strong><small>Your conversations. Your voice. Your AI.</small></div></div>
-  <h1 id="heading">Welcome back</h1>
-  <p class="intro" id="intro">Sign in to continue to your private workspace.</p>
-  <a class="google" href="/auth/google"><span class="google-mark">G</span> Continue with Google</a>
-  <div class="divider">OR CONTINUE WITH EMAIL</div>
-  <div id="nameWrap" class="hidden"><label for="name">Name</label><input id="name" autocomplete="name" maxlength="100" placeholder="Your name"></div>
-  <label for="email">Email address</label><input id="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com">
-  <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="256" required placeholder="At least 12 characters">
-  <div id="message" class="message" role="status" aria-live="polite"></div>
-  <button id="submit" class="submit" type="button">Sign in</button>
-  <button id="switch" class="switch" type="button">Create an account</button>
-  <p class="fine">Email accounts require verification. Passwords are securely hashed and never stored as plain text.</p>
-  <footer class="footer"><b>CONVOMITRA</b>Developed by Subir Sutradhar</footer>
+<div class="ambient one"></div><div class="ambient two"></div>
+<main class="shell">
+<section class="story" aria-label="About CONVOMITRA">
+<a class="brand" href="/"><span class="brand-mark">C</span><span><span class="brand-name">CONVOMITRA</span><span class="brand-tag">Your conversations. Your voice. Your AI.</span></span></a>
+<div>
+<div class="story-copy">
+<div class="eyebrow">A smarter way to stay connected</div>
+<h1>Make every conversation feel <span>like you.</span></h1>
+<p>Your personal AI workspace brings context, communication style and thoughtful automation together. You stay in control, every step of the way.</p>
+</div>
+<div class="visual" aria-hidden="true">
+<div class="visual-label">YOUR PERSONAL AI · ONLINE BY DESIGN</div><div class="ring r3"></div><div class="ring"></div><div class="ring r2"></div><div class="node n1"></div><div class="node n2"></div><div class="node n3"></div><div class="core">C</div>
+<div class="float-chip chip-a">✦ <b>YOUR VOICE</b> · Your style, your way</div><div class="float-chip chip-b">◉ Context-aware communication</div>
+</div>
+</div>
+<div class="story-foot">Private by design. <strong>Powered by your own workspace.</strong></div>
+</section>
+<section class="auth-wrap">
+<div class="auth-card">
+<a class="brand mobile-brand" href="/"><span class="brand-mark">C</span><span><span class="brand-name">CONVOMITRA</span><span class="brand-tag">Your conversations. Your voice. Your AI.</span></span></a>
+<div class="auth-kicker">Your space starts here</div>
+<h2 id="heading">Welcome back</h2>
+<p class="intro" id="intro">Sign in to continue to your private workspace.</p>
+<a class="google" href="/auth/google"><span class="google-mark">G</span> Continue with Google</a>
+<div class="divider">OR CONTINUE WITH EMAIL</div>
+<div id="nameWrap" class="field hidden"><label for="name">Your name</label><input id="name" autocomplete="name" maxlength="100" placeholder="How should we address you?"></div>
+<div class="field"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></div>
+<div class="field"><label for="password">Password <span id="passwordHint">12 characters minimum</span></label><input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="256" required placeholder="Enter your password"></div>
+<div id="message" class="message" role="status" aria-live="polite"></div>
+<button id="submit" class="submit" type="button">Sign in securely <span aria-hidden="true">↗</span></button>
+<button id="switch" class="switch" type="button">New to CONVOMITRA? Create an account</button>
+<p class="fine">Email registrations require verification. Your password is securely hashed and never stored as plain text.</p>
+<div class="secure-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg> Secure sign-in · Protected private workspace</div>
+<footer class="footer"><b>CONVOMITRA</b>Developed by Subir Sutradhar<br><a class="back" href="/">← Back to homepage</a></footer>
+</div>
+</section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 let mode=location.pathname==="/signup"?"signup":"login";
 function showMessage(text,error=false){const box=$("message");box.textContent=text;box.classList.toggle("error",error);box.style.display="block"}
-function setMode(next){mode=next;$("nameWrap").classList.toggle("hidden",mode!=="signup");$("heading").textContent=mode==="signup"?"Create your account":"Welcome back";$("intro").textContent=mode==="signup"?"Create a CONVOMITRA account using Google or your email address.":"Sign in to continue to your private workspace.";$("submit").textContent=mode==="signup"?"Create account":"Sign in";$("switch").textContent=mode==="signup"?"Already have an account? Sign in":"Create an account";$("password").autocomplete=mode==="signup"?"new-password":"current-password";$("message").style.display="none"}
-$("switch").addEventListener("click",()=>setMode(mode==="login"?"signup":"login"));
+function setMode(next){mode=next;$("nameWrap").classList.toggle("hidden",mode!=="signup");$("heading").textContent=mode==="signup"?"Create your account":"Welcome back";$("intro").textContent=mode==="signup"?"Join CONVOMITRA with Google or your email address.":"Sign in to continue to your private workspace.";$("submit").innerHTML=mode==="signup"?'Create account <span aria-hidden="true">↗</span>':'Sign in securely <span aria-hidden="true">↗</span>';$("switch").textContent=mode==="signup"?"Already have an account? Sign in":"New to CONVOMITRA? Create an account";$("password").autocomplete=mode==="signup"?"new-password":"current-password";$("passwordHint").textContent=mode==="signup"?"12 characters minimum":"Your password";$("password").placeholder=mode==="signup"?"Create a strong password":"Enter your password";$("message").style.display="none";document.title=(mode==="signup"?"Create account":"Sign in")+" · CONVOMITRA"}
+$("switch").addEventListener("click",()=>{setMode(mode==="login"?"signup":"login");history.replaceState(null,"",mode==="signup"?"/signup":"/login")});
 $("submit").addEventListener("click",async()=>{
  const button=$("submit");button.disabled=true;
  try{
@@ -50,7 +85,8 @@ $("submit").addEventListener("click",async()=>{
 });
 $("password").addEventListener("keydown",event=>{if(event.key==="Enter")$("submit").click()});
 const params=new URLSearchParams(location.search);
-setMode(mode);\nif(params.get("verified")==="1")showMessage("Email verified. You can now sign in.");
+setMode(mode);
+if(params.get("verified")==="1")showMessage("Email verified. You can now sign in.");
 if(params.get("verified")==="0")showMessage("Verification link is invalid or expired. Please request a new one.",true);
 if(params.get("google")==="failed")showMessage("Google sign-in could not be completed. Please try again.",true);
 </script>
