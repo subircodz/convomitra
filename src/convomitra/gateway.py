@@ -827,6 +827,30 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 self.send_header("Set-Cookie", f"{CSRF_COOKIE}=; SameSite=Strict; Path=/; Max-Age=0; Secure")
                 self.end_headers()
                 return
+            # Dashboard mutations are protected by the exact browser Origin check
+            # and gateway session. Gateway-owned account operations below additionally
+            # require the synchronizer CSRF token.
+            if (
+                self.path.startswith("/api/")
+                and not self.path.startswith("/api/invitations")
+                and not self.path.startswith("/api/accounts")
+            ):
+                if not _same_origin(self):
+                    return _json(self, 403, {"error": "Request origin is invalid."})
+                account, _ = _session(self)
+                if not account:
+                    return _json(self, 401, {"error": "Sign in required."})
+                if account["role"] == "admin":
+                    return _proxy(
+                        self, LEGACY_DASHBOARD_URL, proxy_token=OWNER_PROXY_TOKEN
+                    )
+                runtime = RUNTIMES.ensure(account["id"])
+                return _proxy(
+                    self,
+                    f"http://127.0.0.1:{runtime.dashboard_port}",
+                    proxy_token=runtime.proxy_token,
+                )
+
             account = self._authenticated(mutation=True)
             if not account:
                 return
