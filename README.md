@@ -90,8 +90,7 @@ Do not enable automatic delivery until you understand the recipient restrictions
 
 ## Invite-only multi-user gateway
 
-An experimental invite-only gateway is available on
-`feature/invite-only-multitenant-foundation`. It provides administrator
+The experimental invite-only gateway is included in `main`. It provides administrator
 bootstrap, single-use invitations, email OTP verification, optional Google
 sign-in, and separate member workspaces. Only the gateway should be exposed
 through a tunnel. The existing owner dashboard and WhatsApp connector remain
