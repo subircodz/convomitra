@@ -126,6 +126,10 @@ class AuthStore:
             raise AuthError("Enter your name (maximum 100 characters).")
         email = _email(email)
         password_hash = self._password_hash(password)
+        if not os.environ.get("CONVOMITRA_SMTP_HOST", "").strip() or not os.environ.get("CONVOMITRA_SMTP_FROM", "").strip():
+            raise AuthError("Email signup is not configured yet. Configure SMTP before enabling registration.")
+        if not os.environ.get("CONVOMITRA_PUBLIC_BASE_URL", "").startswith("https://"):
+            raise AuthError("CONVOMITRA_PUBLIC_BASE_URL must be an HTTPS URL.")
         user_id = secrets.token_urlsafe(18)
         token = secrets.token_urlsafe(32)
         now = _now()
@@ -202,7 +206,7 @@ class AuthStore:
             raise AuthError("Verify your email before signing in.")
         return self._public_user(row)
 
-    def authenticate_google(self, id_token: str) -> dict:
+    def authenticate_google(self, id_token: str, expected_nonce: str) -> dict:
         if not id_token or len(id_token) > 12_000:
             raise AuthError("Google sign-in could not be verified.")
         request = Request(
@@ -222,6 +226,8 @@ class AuthStore:
             or claims.get("email_verified") not in {"true", True}
             or int(claims.get("exp", "0")) <= _now()
             or not claims.get("sub")
+            or not expected_nonce
+            or not hmac.compare_digest(str(claims.get("nonce", "")), expected_nonce)
         ):
             raise AuthError("Google account verification failed.")
         email = _email(str(claims.get("email", "")))
