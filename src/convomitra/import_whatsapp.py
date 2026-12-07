@@ -144,10 +144,22 @@ def main() -> None:
         description="Preview and import one WhatsApp text export into local CONVOMITRA history."
     )
     parser.add_argument("--file", type=Path, required=True)
-    parser.add_argument("--database", type=Path, default=Path.home() / ".local/share/convomitra/simulator.sqlite3")
+    parser.add_argument(
+        "--database",
+        type=Path,
+        default=Path.home() / ".local/share/convomitra/simulator.sqlite3",
+    )
     parser.add_argument("--contact-id", required=True)
-    parser.add_argument("--owner-name", required=True, help="Exact author label used for your messages in the export.")
-    parser.add_argument("--contact-name", required=True, help="Exact author label used for the selected contact.")
+    parser.add_argument(
+        "--owner-name",
+        required=True,
+        help="Exact author label used for your messages in the export.",
+    )
+    parser.add_argument(
+        "--contact-name",
+        required=True,
+        help="Exact author label used for the selected contact.",
+    )
     parser.add_argument("--timezone", default="Asia/Kolkata")
     parser.add_argument("--date-format", default="%d/%m/%y, %I:%M %p")
     parser.add_argument("--dry-run", action="store_true")

@@ -152,7 +152,10 @@ def main() -> None:
         "--database",
         type=Path,
         default=Path.home() / ".local/share/convomitra/simulator.sqlite3",
-        help="Persistent local simulator database (default: ~/.local/share/convomitra/simulator.sqlite3).",
+        help=(
+            "Persistent local simulator database "
+            "(default: ~/.local/share/convomitra/simulator.sqlite3)."
+        ),
     )
     parser.add_argument(
         "--contact-id",

@@ -57,12 +57,21 @@ def build_contact_style_evidence(
         if any(ord(char) > 0x1F000 for char in text)
     )
     observations = [
-        f"Typical message length in these examples: {round(sum(lengths) / len(lengths))} characters.",
-        "Use the examples to match spelling, transliteration, punctuation, message length, and emoji habits.",
+        (
+            "Typical message length in these examples: "
+            f"{round(sum(lengths) / len(lengths))} characters."
+        ),
+        (
+            "Use the examples to match spelling, transliteration, punctuation, "
+            "message length, and emoji habits."
+        ),
         "Do not copy personal facts, plans, or claims from examples into the reply.",
     ]
     if emoji_count:
-        observations.append("Emoji appear in some owner-authored examples; use them only when contextually natural.")
+        observations.append(
+            "Emoji appear in some owner-authored examples; use them only "
+            "when contextually natural."
+        )
 
     return {
         "evidence_level": "contact_history",

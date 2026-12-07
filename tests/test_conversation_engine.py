@@ -199,7 +199,10 @@ def test_prompt_includes_language_and_grounding_rules(tmp_path) -> None:
     assert "Assamese and Bengali are distinct languages." in generator.prompts[0]
     assert "Do not initiate a topic or send a follow-up." in generator.prompts[0]
     assert "Do not guess, infer, or make up an answer." in generator.prompts[0]
-    assert "Do not choose human_review merely because the decision is unknown." in generator.prompts[0]
+    assert (
+        "Do not choose human_review merely because the decision is unknown."
+        in generator.prompts[0]
+    )
     assert "natural, brief deflection" in generator.prompts[0]
 
 
