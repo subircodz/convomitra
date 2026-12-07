@@ -11,11 +11,33 @@ This deployment keeps the Python dashboard, WhatsApp connector, SQLite databases
 
 The public status page never receives WhatsApp data, message history, connector tokens, or database contents.
 
-## Security gate: do not enable Funnel yet
+## Authentication status and security gate
 
-The current dashboard is local-only but does not have general user authentication. Several API routes can read private contact/profile information or change settings. Tailscale Funnel makes a service publicly reachable; it is not a visitor login system.
+The application now contains a login/signup page and server-side authentication routes:
 
-**Do not run `tailscale funnel` against port 8780 until application authentication and API authorization have been implemented and tested.** The `/public-status` endpoint intentionally returns only a fixed service name and online marker. It does not prove that the dashboard is safe to expose.
+- Google sign-in uses OAuth 2.0 / OpenID Connect. The ID token is checked against Google's tokeninfo endpoint, including audience, issuer, expiry, verified email, and nonce.
+- Email/password signup uses scrypt password hashing and a one-hour email-verification link sent through configured SMTP.
+- Sessions use random opaque tokens stored as hashes in SQLite and HttpOnly, SameSite=Lax cookies. Secure cookies are enabled by default.
+- Dashboard pages and data APIs require an authenticated administrator session. Login attempts are throttled. State-changing browser requests require a same-origin Origin header.
+- The internal `/api/inbound` connector callback remains protected by its bearer token. The public `/public-status` endpoint returns only a fixed service name and online marker.
+
+**Do not enable Tailscale Funnel yet.** The code has not been installed on the Parrot machine or tested end-to-end. Also, ordinary registered users are deliberately denied access to the current single-owner WhatsApp workspace. Do not remove this restriction until per-user data isolation and authorization have been implemented; otherwise one account could see another account's private WhatsApp data.
+
+### Required environment configuration
+
+Set these values in the dashboard service environment, not in Git:
+
+- `CONVOMITRA_ADMIN_EMAIL`: the exact email address that should receive administrator access.
+- `CONVOMITRA_PUBLIC_BASE_URL`: the final HTTPS dashboard origin.
+- `CONVOMITRA_COOKIE_SECURE=true`: keep enabled for HTTPS deployment.
+- `CONVOMITRA_SMTP_HOST`, `CONVOMITRA_SMTP_PORT` (usually 587), `CONVOMITRA_SMTP_FROM`, `CONVOMITRA_SMTP_USER`, and `CONVOMITRA_SMTP_PASSWORD`: outbound mail settings for verification links.
+- `CONVOMITRA_GOOGLE_CLIENT_ID`, `CONVOMITRA_GOOGLE_CLIENT_SECRET`, and `CONVOMITRA_GOOGLE_REDIRECT_URI`: Google OAuth web-client credentials. The redirect URI must be exactly `https://YOUR-DASHBOARD-HOST/auth/google/callback`.
+
+In Google Cloud Console, create an OAuth client of type **Web application**, add the exact HTTPS callback URL above as an authorized redirect URI, and configure the consent screen. Do not commit the client secret. Google sign-in will remain unavailable until these values are configured.
+
+Email signup remains unavailable until SMTP is configured. This is intentional: accounts must not be activated without a delivered verification link. Password recovery is not yet implemented.
+
+For local HTTP-only testing, set `CONVOMITRA_COOKIE_SECURE=false` only on the local machine and never use that setting for Funnel/public HTTPS access.
 
 ## 1. Deploy the status page
 
@@ -49,14 +71,13 @@ The final Funnel URL can only be recorded after Tailscale is installed and the d
 
 ## 4. Final security requirements before launch
 
-- Implement email OTP and/or Google OAuth login with a strict owner email allowlist.
-- Protect every dashboard page and every `/api/*` route, not just the HTML page.
-- Protect state-changing requests against CSRF and validate request origins.
-- Use secure, HttpOnly, SameSite cookies and rotate session IDs after login.
-- Rate-limit OTP requests and verification attempts; expire OTPs and store only a keyed hash.
+- Configure the exact administrator email and provider credentials in the service environment.
+- Configure SMTP and Google OAuth redirect URIs; verify signup, email verification, Google sign-in, logout, and session expiry end-to-end.
+- Add password reset before treating email/password accounts as production-ready.
+- Run automated tests for unauthenticated access to every dashboard API route and verify they return 401/403.
+- Test CSRF rejection, invalid/expired OAuth state, invalid/expired verification links, login throttling, and cookie flags.
 - Keep connector API bound to loopback and never publish port 8765.
 - Do not expose secrets in status responses or logs.
-- Test unauthenticated requests to every dashboard API route and verify they return 401/403.
 - Verify that the public status endpoint reveals no private data.
 
 ## 5. Start/stop behavior
