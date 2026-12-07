@@ -13,7 +13,9 @@ The public status page never receives WhatsApp data, message history, connector 
 
 ## Authentication status and security gate
 
-The application now contains a login/signup page and server-side authentication routes:
+The application now serves a public landing page at `/`, authentication at `/login` and `/signup`, and the private workspace at `/dashboard`. The landing page is visible without an account; only the workspace and its data APIs require administrator authentication. Successful email or Google sign-in redirects to `/dashboard`.
+
+The application also contains server-side authentication routes:
 
 - Google sign-in uses OAuth 2.0 / OpenID Connect. The ID token is checked against Google's tokeninfo endpoint, including audience, issuer, expiry, verified email, and nonce.
 - Email/password signup uses scrypt password hashing and a one-hour email-verification link sent through configured SMTP.
@@ -48,7 +50,7 @@ For local HTTP-only testing, set `CONVOMITRA_COOKIE_SECURE=false` only on the lo
 5. Leave the build command empty and set the output directory to `.`.
 6. Deploy. Cloudflare will assign a `*.pages.dev` address.
 
-The page calls a Pages Function at `/api/status`, so the status API stays on the same `pages.dev` hostname. In the Pages project settings, add a KV namespace binding named `STATUS_KV` pointing to the same namespace used by the scheduled Worker. Also add the `DASHBOARD_URL` environment variable. The function returns only the stored status, timestamp, and dashboard URL when online.
+The page calls a Pages Function at `/api/status`, so the status API stays on the same `pages.dev` hostname. In the Pages project settings, add a KV namespace binding named `STATUS_KV` pointing to the same namespace used by the scheduled Worker. Also add the `DASHBOARD_URL` environment variable. Set it to the full secure workspace URL ending in `/dashboard` (not the site root, which is the public landing page). The function returns only the stored status, timestamp, and dashboard URL when online.
 
 ## 2. Create the status monitor
 
@@ -58,7 +60,7 @@ The page calls a Pages Function at `/api/status`, so the status API stays on the
 4. In the Pages project, open Settings > Functions and bind the same KV namespace as `STATUS_KV`. Add `DASHBOARD_URL` as a Pages environment variable. Redeploy the Pages project after changing bindings.
 5. Add the Worker variables:
    - `ORIGIN_HEALTH_URL`: the eventual Tailscale Funnel URL ending in `/public-status`.
-   - `DASHBOARD_URL`: the eventual Tailscale Funnel dashboard URL.
+   - `DASHBOARD_URL`: the eventual Tailscale Funnel workspace URL, including the `/dashboard` path.
 6. Enable the one-minute Cron Trigger. The Worker stores only `online` or `offline` plus the check time.
 
 Until the authenticated dashboard and Funnel are ready, the status should remain unknown/offline. Do not point this monitor at the unauthenticated dashboard.
