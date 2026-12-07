@@ -31,7 +31,7 @@
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let mode="login";
+let mode=location.pathname==="/signup"?"signup":"login";
 function showMessage(text,error=false){const box=$("message");box.textContent=text;box.classList.toggle("error",error);box.style.display="block"}
 function setMode(next){mode=next;$("nameWrap").classList.toggle("hidden",mode!=="signup");$("heading").textContent=mode==="signup"?"Create your account":"Welcome back";$("intro").textContent=mode==="signup"?"Create a CONVOMITRA account using Google or your email address.":"Sign in to continue to your private workspace.";$("submit").textContent=mode==="signup"?"Create account":"Sign in";$("switch").textContent=mode==="signup"?"Already have an account? Sign in":"Create an account";$("password").autocomplete=mode==="signup"?"new-password":"current-password";$("message").style.display="none"}
 $("switch").addEventListener("click",()=>setMode(mode==="login"?"signup":"login"));
@@ -45,12 +45,12 @@ $("submit").addEventListener("click",async()=>{
   const result=await response.json();
   if(!response.ok)throw new Error(result.error||"Request failed.");
   if(mode==="signup"){showMessage(result.message||"Check your email to verify your account.");return}
-  window.location.assign("/");
+  window.location.assign("/dashboard");
  }catch(error){showMessage(error.message,true)}finally{button.disabled=false}
 });
 $("password").addEventListener("keydown",event=>{if(event.key==="Enter")$("submit").click()});
 const params=new URLSearchParams(location.search);
-if(params.get("verified")==="1")showMessage("Email verified. You can now sign in.");
+setMode(mode);\nif(params.get("verified")==="1")showMessage("Email verified. You can now sign in.");
 if(params.get("verified")==="0")showMessage("Verification link is invalid or expired. Please request a new one.",true);
 if(params.get("google")==="failed")showMessage("Google sign-in could not be completed. Please try again.",true);
 </script>
