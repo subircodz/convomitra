@@ -12,10 +12,10 @@ from convomitra.core.communication import (
     build_conversation_context,
 )
 from convomitra.core.contact_policy import SenderKind
-from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.contact_profiles import ContactProfileStore
-from convomitra.core.draft_safety import validate_reply_draft
+from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.conversation_history import ConversationHistoryStore
+from convomitra.core.draft_safety import validate_reply_draft
 from convomitra.core.style_context import build_contact_style_evidence
 from convomitra.core.validation import require_non_empty_string
 from convomitra.llm.protocol import TextGenerator
