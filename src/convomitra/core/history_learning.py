@@ -205,9 +205,9 @@ class StyleProfileReviewStore:
             raise ValueError("status must be pending or approved")
         overrides = overrides or {}
         allowed = {
-            "relationship": {"elder", "manager", "colleague", "friend", "close_friend", "family", "other"},
+            "relationship": {"elder", "manager", "colleague", "friend", "close_friend", "partner", "family", "other"},
             "tone": {"respectful", "professional", "friendly", "casual", "playful"},
-            "language": {"auto", "english", "hinglish", "romanised_bengali", "assamese", "romanised_assamese"},
+            "language": {"auto", "english", "hinglish", "romanised_bengali", "assamese", "romanised_assamese", "my_style"},
         }
         if not isinstance(overrides, dict):
             raise ValueError("overrides must be a JSON object")
