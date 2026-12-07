@@ -3,16 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b1422">
+<meta name="theme-color" content="#091321">
 <meta name="description" content="CONVOMITRA is a private, self-hosted AI assistant for thoughtful WhatsApp communication.">
 <title>CONVOMITRA | Your conversations. Your voice. Your AI.</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1422;--panel:#142238;--line:#2b4059;--text:#f3f7fc;--muted:#a7b6ca;--mint:#72d9cc;--blue:#8ab8ff}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 70% 0,#1c3a53 0,transparent 48%),var(--bg);color:var(--text);font:16px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-a{color:inherit}.wrap{width:min(1100px,calc(100% - 40px));margin:auto}.nav{height:88px;display:flex;align-items:center;justify-content:space-between;gap:20px}.brand{display:flex;align-items:center;gap:13px;text-decoration:none}.mark{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#168d83,#72d9cc);color:#071c25;font-size:23px;font-weight:950}.brand strong{display:block;letter-spacing:.14em;font-size:15px}.brand small{display:block;color:var(--muted);font-size:11px}.navlinks{display:flex;gap:12px;align-items:center}.navlinks a,.cta{padding:10px 16px;border:1px solid var(--line);border-radius:11px;text-decoration:none;font-weight:700;font-size:13px}.navlinks .primary,.cta.primary{background:var(--mint);color:#08232b;border-color:var(--mint)}
-.hero{padding:clamp(65px,11vw,130px) 0 80px;max-width:820px}.eyebrow{color:var(--mint);font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}.hero h1{font-size:clamp(42px,7vw,76px);line-height:1.06;letter-spacing:-.045em;margin:18px 0}.hero h1 span{color:var(--mint)}.hero p{max-width:650px;color:var(--muted);font-size:clamp(16px,2vw,19px);margin:0 0 30px}.actions{display:flex;gap:12px;flex-wrap:wrap}.cta{padding:13px 20px;font-size:14px}.status{display:inline-flex;align-items:center;gap:9px;margin-top:48px;padding:9px 13px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:#e6bd68}.dot.online{background:#65d6a1}.dot.offline{background:#ff8585}
-.features{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:20px 0 85px}.feature{padding:22px;border:1px solid var(--line);border-radius:18px;background:#111e30aa}.feature b{display:block;margin-bottom:7px}.feature p{color:var(--muted);font-size:13px;margin:0}.footer{border-top:1px solid var(--line);padding:22px 0 30px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:12px}.footer strong{color:#e1eaf5}
-@media(max-width:680px){.nav{height:76px}.features{grid-template-columns:1fr}.hero{padding-top:65px}.navlinks a{padding:9px 11px}.brand small{display:none}}
+:root{color-scheme:dark;--bg:#091321;--panel:#101f32;--panel2:#142940;--line:rgba(157,190,220,.17);--text:#f4f8fc;--muted:#a6b7ca;--mint:#72d9cc;--blue:#8ab8ff;--soft:#d6e4ef}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;overflow-x:hidden;background:radial-gradient(ellipse at 76% 28%,rgba(32,91,111,.32),transparent 42%),radial-gradient(ellipse at 12% 0,rgba(26,69,92,.22),transparent 40%),var(--bg);color:var(--text);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.15;background-image:linear-gradient(rgba(160,194,220,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(160,194,220,.07) 1px,transparent 1px);background-size:54px 54px;mask-image:linear-gradient(to bottom,black,transparent 85%)}
+a{color:inherit}.wrap{width:min(1160px,calc(100% - 48px));margin:auto}
+.nav{height:94px;display:flex;align-items:center;justify-content:space-between;gap:20px;position:relative;z-index:2}
+.brand{display:flex;align-items:center;gap:13px;text-decoration:none}.mark{width:47px;height:47px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#168d83,#80e4d5);color:#071c25;font-size:24px;font-weight:950;box-shadow:0 8px 30px #39cbb433}.brand strong{display:block;letter-spacing:.16em;font-size:15px}.brand small{display:block;color:var(--muted);font-size:11px}
+.navlinks{display:flex;gap:12px;align-items:center}.navlinks a,.cta{padding:10px 17px;border:1px solid var(--line);border-radius:12px;text-decoration:none;font-weight:700;font-size:13px;transition:transform .2s,border-color .2s,background .2s}.navlinks a:hover,.cta:hover{transform:translateY(-2px);border-color:#72d9cc88}.navlinks .primary,.cta.primary{background:var(--mint);color:#08232b;border-color:var(--mint);box-shadow:0 8px 24px #42c9b522}
+.hero{min-height:590px;display:grid;grid-template-columns:minmax(0,1.02fr) minmax(390px,.98fr);align-items:center;gap:48px;padding:54px 0 68px;position:relative}
+.copy{position:relative;z-index:1}.eyebrow{display:flex;align-items:center;gap:10px;color:var(--mint);font-size:11px;font-weight:850;letter-spacing:.2em;text-transform:uppercase}.eyebrow:before{content:"";width:25px;height:1px;background:var(--mint)}
+.hero h1{font-size:clamp(43px,5.4vw,70px);line-height:1.045;letter-spacing:-.055em;margin:22px 0 20px}.hero h1 span{color:var(--mint)}.hero p{max-width:560px;color:var(--muted);font-size:clamp(15px,1.5vw,18px);margin:0 0 29px;line-height:1.8}
+.actions{display:flex;gap:12px;flex-wrap:wrap}.cta{padding:13px 20px;font-size:14px}.status{display:inline-flex;align-items:center;gap:9px;margin-top:36px;padding:9px 13px;border:1px solid var(--line);border-radius:999px;background:#101f3277;color:var(--muted);font-size:11px}.dot{width:8px;height:8px;border-radius:50%;background:#e6bd68;box-shadow:0 0 12px currentColor}.dot.online{background:#65d6a1}.dot.offline{background:#ff8585}
+.signature{margin-top:31px;display:flex;align-items:center;gap:12px}.signature-mark{width:34px;height:34px;border:1px solid #72d9cc66;border-radius:50%;display:grid;place-items:center;color:var(--mint);font-size:13px;font-weight:800}.signature small{display:block;color:#8298ae;font-size:10px;letter-spacing:.13em;text-transform:uppercase}.signature strong{display:block;color:#e8f1f8;font-size:13px;font-weight:650;letter-spacing:.02em}
+.showcase{position:relative;min-height:490px;display:grid;place-items:center;isolation:isolate}.aura{position:absolute;width:410px;height:410px;border-radius:50%;background:radial-gradient(circle,#1a67704a 0,rgba(38,109,130,.12) 42%,transparent 70%);filter:blur(7px);z-index:-1}.orbit{position:absolute;width:430px;height:430px;border:1px solid #79d8d322;border-radius:50%;transform:rotate(-22deg)}.orbit:before,.orbit:after{content:"";position:absolute;border:1px solid #79d8d31b;border-radius:50%;inset:27px;transform:rotate(48deg)}.orbit:after{inset:66px;transform:rotate(-25deg)}
+.product-window{width:min(100%,460px);border:1px solid #9abbd02b;border-radius:22px;background:linear-gradient(145deg,#14283dF2,#0e1b2bf5);box-shadow:0 35px 100px #0008,0 0 70px #3ebdb51b;overflow:hidden;transform:perspective(1100px) rotateY(-5deg) rotateX(2deg);animation:float 7s ease-in-out infinite}
+.window-top{height:57px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 19px;background:#ffffff05}.window-brand{display:flex;align-items:center;gap:9px;font-size:11px;font-weight:800;letter-spacing:.14em}.mini-mark{width:25px;height:25px;border-radius:8px;background:linear-gradient(145deg,#168d83,#80e4d5);color:#09202a;display:grid;place-items:center;font-weight:950}.window-state{font-size:9px;color:#83d9c9;letter-spacing:.1em;text-transform:uppercase}.window-state:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#70d8a5;margin-right:7px;vertical-align:1px}
+.window-body{padding:20px}.window-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:17px}.window-heading small{display:block;color:#839bb1;font-size:9px;letter-spacing:.16em;text-transform:uppercase}.window-heading strong{font-size:16px;letter-spacing:-.02em}.avatar{width:34px;height:34px;border-radius:12px;background:#21485a;color:#8de4d6;display:grid;place-items:center;font-size:12px;font-weight:800}
+.chat-label{font-size:9px;color:#8299ae;letter-spacing:.13em;text-transform:uppercase;margin:0 0 9px}.bubble{max-width:88%;padding:11px 13px;border:1px solid #9cb5ca1d;border-radius:4px 14px 14px 14px;background:#1a3047;color:#dce8f2;font-size:11px;line-height:1.6}.bubble.reply{margin:10px 0 0 auto;background:#17433f;border-color:#72d9cc30;border-radius:14px 4px 14px 14px;color:#e1f8f2}.reply-tag{display:flex;align-items:center;justify-content:flex-end;gap:6px;color:#86d8c9;font-size:9px;margin:10px 3px 0}
+.window-divider{height:1px;background:var(--line);margin:18px 0}.insight-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.insight{padding:12px;border:1px solid var(--line);border-radius:13px;background:#ffffff04}.insight-head{display:flex;align-items:center;gap:7px;color:#91a9be;font-size:9px;text-transform:uppercase;letter-spacing:.1em}.insight-icon{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;background:#72d9cc19;color:var(--mint);font-size:11px}.insight strong{display:block;margin-top:8px;font-size:11px;color:#e7f0f7}.insight small{display:block;color:#8da3b7;font-size:9px;margin-top:2px}
+.guardrail{margin-top:11px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border:1px solid #72d9cc27;border-radius:12px;background:#72d9cc09}.guardrail span{font-size:10px;color:#b6c9d8}.guardrail strong{font-size:9px;color:#83dfce;letter-spacing:.08em;text-transform:uppercase}
+.float-chip{position:absolute;padding:12px 15px;border:1px solid #a1c3d02c;border-radius:13px;background:#10243aee;box-shadow:0 15px 40px #0005;backdrop-filter:blur(12px);animation:float 6s ease-in-out infinite}.float-chip b{display:block;font-size:11px}.float-chip small{display:block;color:#91a8bc;font-size:9px;margin-top:2px}.chip-one{top:53px;right:-5px}.chip-two{bottom:50px;left:-17px;animation-delay:-2s}.chip-icon{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#72d9cc1b;color:var(--mint);margin-right:7px;font-size:11px;vertical-align:middle}
+.principles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:12px 0 64px}.principle{display:flex;gap:13px;align-items:flex-start;padding:19px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#13243a99,#0d1a2a99)}.principle-icon{flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:#72d9cc16;color:var(--mint);display:grid;place-items:center;font-size:15px}.principle b{display:block;font-size:13px;margin:1px 0 4px}.principle p{color:var(--muted);font-size:11px;margin:0;line-height:1.6}
+.footer{border-top:1px solid var(--line);padding:23px 0 30px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:11px}.footer strong{color:#e1eaf5}
+@keyframes float{0%,100%{transform:translateY(0) perspective(1100px) rotateY(-5deg) rotateX(2deg)}50%{transform:translateY(-9px) perspective(1100px) rotateY(-5deg) rotateX(2deg)}}
+@media(max-width:900px){.hero{grid-template-columns:1fr;gap:12px;padding-top:62px}.copy{max-width:720px}.showcase{min-height:500px}.principles{grid-template-columns:1fr}.chip-one{right:5%}.chip-two{left:3%}}
+@media(max-width:560px){.wrap{width:min(100% - 32px,1160px)}.nav{height:78px}.brand small{display:none}.navlinks{gap:7px}.navlinks a{padding:9px 11px;font-size:11px}.hero{padding:49px 0 42px}.hero h1{font-size:clamp(40px,12vw,58px)}.showcase{min-height:430px;margin:0 -4px}.product-window{transform:none;width:100%;border-radius:17px;animation:none}.orbit{width:330px;height:330px}.aura{width:320px;height:320px}.window-body{padding:14px}.chip-one{top:5px;right:0}.chip-two{bottom:7px;left:0}.float-chip{padding:9px 11px}.principles{padding-bottom:42px}.footer{font-size:10px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -22,19 +43,43 @@ a{color:inherit}.wrap{width:min(1100px,calc(100% - 40px));margin:auto}.nav{heigh
 </header>
 <main class="wrap">
 <section class="hero">
+<div class="copy">
 <div class="eyebrow">A more thoughtful way to communicate</div>
 <h1>Your conversations.<br><span>Your voice. Your AI.</span></h1>
-<p>CONVOMITRA is a self-hosted AI assistant designed to help manage WhatsApp communication with context, personal style and clear boundaries. You stay in control of who it learns from and when automation is allowed.</p>
-<div class="actions"><a class="cta primary" href="/signup">Get started</a><a class="cta" href="/login">Sign in to your account</a></div>
+<p>Meet a more personal way to manage WhatsApp communication. CONVOMITRA brings conversation context, your communication style and clear boundaries together, while keeping you in control.</p>
+<div class="actions"><a class="cta primary" href="/signup">Get started <span aria-hidden="true">↗</span></a><a class="cta" href="/login">Sign in to your account</a></div>
 <div class="status" aria-live="polite"><span class="dot" id="dot"></span><span id="statusText">Checking service status…</span></div>
+<div class="signature"><span class="signature-mark">S</span><span><small>Created by</small><strong>Subir Sutradhar</strong></span></div>
+</div>
+<div class="showcase" aria-label="Illustrative preview of the CONVOMITRA workspace">
+<div class="aura"></div><div class="orbit"></div>
+<div class="float-chip chip-one"><b><span class="chip-icon">✦</span>Personal style</b><small>Replies shaped around your voice</small></div>
+<div class="float-chip chip-two"><b><span class="chip-icon">⌁</span>Your boundaries</b><small>You decide when automation runs</small></div>
+<div class="product-window">
+<div class="window-top"><div class="window-brand"><span class="mini-mark">C</span> CONVOMITRA</div><span class="window-state">Workspace preview</span></div>
+<div class="window-body">
+<div class="window-heading"><span><small>Your communication workspace</small><strong>A reply that sounds like you.</strong></span><span class="avatar">C</span></div>
+<p class="chat-label">Conversation preview · Illustrative</p>
+<div class="bubble">Hey! Are we still on for tomorrow?</div>
+<div class="bubble reply">Yes, definitely 😊 See you tomorrow!</div>
+<div class="reply-tag">✦ Suggested in your style</div>
+<div class="window-divider"></div>
+<div class="insight-row">
+<div class="insight"><div class="insight-head"><span class="insight-icon">◈</span> Style profile</div><strong>Warm &amp; natural</strong><small>Personal communication tone</small></div>
+<div class="insight"><div class="insight-head"><span class="insight-icon">◎</span> Control</div><strong>Human-led</strong><small>Approval and schedule gates</small></div>
+</div>
+<div class="guardrail"><span>Automation follows your rules</span><strong>● Your control</strong></div>
+</div>
+</div>
+</div>
 </section>
-<section class="features" aria-label="Core principles">
-<article class="feature"><b>Built around your voice</b><p>Uses reviewed communication preferences and conversation context to shape suggested replies.</p></article>
-<article class="feature"><b>You stay in control</b><p>Contact approval, automation mode and schedule remain separate safeguards.</p></article>
-<article class="feature"><b>Self-hosted by design</b><p>Your WhatsApp connector and private conversation data stay on your own machine.</p></article>
+<section class="principles" aria-label="Core principles">
+<article class="principle"><span class="principle-icon">✧</span><div><b>Your voice, not a generic bot</b><p>Reviewed communication preferences help shape more personal suggested replies.</p></div></article>
+<article class="principle"><span class="principle-icon">⌁</span><div><b>Control stays with you</b><p>Contact approval, automation mode and schedule remain separate safeguards.</p></div></article>
+<article class="principle"><span class="principle-icon">◈</span><div><b>Private by design</b><p>Your WhatsApp connector and conversation data stay on your own machine.</p></div></article>
 </section>
 </main>
-<footer class="wrap footer"><span>CONVOMITRA · Private, self-hosted assistant</span><strong>Developed by Subir Sutradhar</strong></footer>
+<footer class="wrap footer"><span>CONVOMITRA · Private, self-hosted assistant</span><strong>Designed &amp; developed by Subir Sutradhar</strong></footer>
 <script>
 const dot=document.getElementById("dot"),statusText=document.getElementById("statusText");
 async function refreshStatus(){try{const r=await fetch("/public-status",{cache:"no-store"});if(!r.ok)throw new Error();const s=await r.json();dot.className="dot "+(s.status==="online"?"online":"offline");statusText.textContent=s.status==="online"?"Application server is online":"Application server is unavailable";}catch(_){dot.className="dot offline";statusText.textContent="Application status could not be checked";}}
