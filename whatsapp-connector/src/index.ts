@@ -9,12 +9,20 @@ import makeWASocket, { Browsers, DisconnectReason, downloadMediaMessage, fetchLa
 import qrcode from 'qrcode-terminal';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const dataDir = path.resolve(here, '../.data');
+// The supervisor supplies a distinct directory and port for every account.
+// Keep the historical path as the single-user development default.
+const defaultDataDir = path.resolve(here, '../.data');
+const dataDir = path.resolve(process.env.CONVOMITRA_CONNECTOR_DATA_DIR ?? defaultDataDir);
 const authDir = path.join(dataDir, 'auth');
 const mediaDir = path.join(dataDir, 'media');
 const tokenPath = path.join(dataDir, 'api-token');
-const port = Number(process.env.CONVOMITRA_CONNECTOR_PORT ?? 8765);
+const configuredPort = Number(process.env.CONVOMITRA_CONNECTOR_PORT ?? 8765);
+if (!Number.isInteger(configuredPort) || configuredPort < 1 || configuredPort > 65535) {
+  throw new Error('CONVOMITRA_CONNECTOR_PORT must be an integer between 1 and 65535.');
+}
+const port = configuredPort;
 const host = '127.0.0.1';
+const dashboardUrl = (process.env.CONVOMITRA_DASHBOARD_URL ?? 'http://127.0.0.1:8780').replace(/\/$/, '');
 let timezone = process.env.CONVOMITRA_TIMEZONE ?? 'Asia/Kolkata';
 let activeStart = process.env.CONVOMITRA_ACTIVE_START ?? '02:30';
 let activeEnd = process.env.CONVOMITRA_ACTIVE_END ?? '07:30';
@@ -373,7 +381,7 @@ async function requestLiveDraft(message: WAMessage) {
     ' for ' + contactJid
   );
   try {
-    const response = await fetch('http://127.0.0.1:8780/api/inbound', {
+    const response = await fetch(dashboardUrl + '/api/inbound', {
       method: 'POST',
       headers: {
         'Authorization': 'Bearer ' + token,
@@ -499,7 +507,9 @@ async function connect() {
       console.log('Scan this QR using WhatsApp > Linked Devices > Link a Device:');
       qrcode.generate(update.qr, { small: true }, output => {
         pairingQr = output;
-        console.log(output);
+        if (process.env.CONVOMITRA_SUPPRESS_QR_LOG !== 'true') {
+          console.log(output);
+        }
       });
     }
     if (update.connection === 'connecting' && !pairingQr) {

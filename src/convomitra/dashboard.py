@@ -42,6 +42,9 @@ CONNECTOR_URL = os.environ.get("CONVOMITRA_CONNECTOR_URL", "http://127.0.0.1:876
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("CONVOMITRA_DASHBOARD_PORT", "8780"))
 HTML_PATH = Path(__file__).with_name("dashboard.html")
+FAVICON_PATH = Path(__file__).with_name("favicon.svg")
+GATEWAY_PROXY_MODE = os.environ.get("CONVOMITRA_GATEWAY_PROXY_MODE", "").lower() == "true"
+GATEWAY_PROXY_TOKEN = os.environ.get("CONVOMITRA_GATEWAY_PROXY_TOKEN", "")
 LANDING_HTML_PATH = Path(__file__).with_name("landing.html")
 AUTH_HTML_PATH = Path(__file__).with_name("auth.html")
 AUTH = AuthStore(APP_DB)
@@ -210,6 +213,15 @@ def draft_live_inbound(data: dict) -> dict:
     }
 
 
+def _gateway_proxy_allowed(handler: BaseHTTPRequestHandler) -> bool:
+    supplied = handler.headers.get("X-Convomitra-Gateway-Token", "")
+    return bool(
+        GATEWAY_PROXY_MODE
+        and len(GATEWAY_PROXY_TOKEN) >= 32
+        and secrets.compare_digest(supplied, GATEWAY_PROXY_TOKEN)
+    )
+
+
 class DashboardHandler(BaseHTTPRequestHandler):
     server_version = "CONVOMITRA-Dashboard/0.1"
 
@@ -270,6 +282,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return False
 
     def _require_admin(self) -> dict | None:
+        if GATEWAY_PROXY_MODE:
+            if _gateway_proxy_allowed(self):
+                return {"id": "gateway-authenticated", "role": "admin"}
+            self._json(403, {"error": "Authenticated gateway access is required."})
+            return None
         user = self._user()
         if user is None:
             self._json(401, {"error": "Sign in to continue.", "login": "/login"})
@@ -291,6 +308,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return value
 
     def do_GET(self) -> None:
+        if self.path == "/favicon.svg":
+            try:
+                body = FAVICON_PATH.read_bytes()
+            except OSError:
+                return self._json(404, {"error": "Favicon not found."})
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         parsed = urlsplit(self.path)
         route = parsed.path
         query = parse_qs(parsed.query)
@@ -379,11 +408,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
         if route == "/dashboard":
-            user = self._user()
-            if not user:
-                return self._redirect("/login")
-            if user["role"] != "admin":
-                return self._json(403, {"error": "Account registered. Workspace access requires administrator provisioning."})
+            if GATEWAY_PROXY_MODE:
+                if not _gateway_proxy_allowed(self):
+                    return self._json(403, {"error": "Authenticated gateway access is required."})
+            else:
+                user = self._user()
+                if not user:
+                    return self._redirect("/login")
+                if user["role"] != "admin":
+                    return self._json(403, {"error": "Account registered. Workspace access requires administrator provisioning."})
             try:
                 body = HTML_PATH.read_bytes()
             except OSError:
@@ -497,7 +530,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if self.headers.get("Authorization") != "Bearer " + token:
                 return self._json(401, {"error": "Unauthorized."})
         else:
-            if not self._origin_ok():
+            if not _gateway_proxy_allowed(self) and not self._origin_ok():
                 return self._json(403, {"error": "Invalid request origin."})
             if not self._require_admin():
                 return
@@ -585,7 +618,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._json(400, {"error": str(exc)})
 
     def do_DELETE(self) -> None:
-        if not self._origin_ok():
+        if not _gateway_proxy_allowed(self) and not self._origin_ok():
             return self._json(403, {"error": "Invalid request origin."})
         if not self._require_admin():
             return

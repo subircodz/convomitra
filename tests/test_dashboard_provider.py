@@ -38,7 +38,7 @@ def test_project_env_file_loads_without_overriding_shell(monkeypatch, tmp_path) 
 
     env_file = tmp_path / ".env"
     env_file.write_text(
-        "NVIDIA_API_KEY=file-key\\nCONVOMITRA_LLM_PROVIDER=ollama\\n",
+        "NVIDIA_API_KEY=file-key\nCONVOMITRA_LLM_PROVIDER=ollama\n",
         encoding="utf-8",
     )
     monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
