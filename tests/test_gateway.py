@@ -53,6 +53,32 @@ def test_invited_accounts_get_separate_runtime_roots_and_ports(tmp_path, monkeyp
     assert first.connector_dir != second.connector_dir
     assert first.dashboard_port != second.dashboard_port
     assert first.connector_port != second.connector_port
+    assert len(first.proxy_token) >= 32
+    assert len(second.proxy_token) >= 32
+    assert first.proxy_token != second.proxy_token
+
+
+def test_tenant_dashboard_proxy_requires_its_private_token(tmp_path, monkeypatch):
+    import importlib
+    import sys
+    from types import SimpleNamespace
+
+    token = "tenant-proxy-secret-" + "x" * 40
+    monkeypatch.setenv("CONVOMITRA_GATEWAY_PROXY_MODE", "true")
+    monkeypatch.setenv("CONVOMITRA_GATEWAY_PROXY_TOKEN", token)
+    monkeypatch.setenv("CONVOMITRA_APP_DB", str(tmp_path / "tenant.sqlite3"))
+    monkeypatch.setenv("CONVOMITRA_DISABLE_PROJECT_DOTENV", "true")
+    previous = sys.modules.pop("convomitra.dashboard", None)
+    try:
+        dashboard = importlib.import_module("convomitra.dashboard")
+        valid = SimpleNamespace(headers={"X-Convomitra-Gateway-Token": token})
+        invalid = SimpleNamespace(headers={"X-Convomitra-Gateway-Token": "wrong"})
+        assert dashboard._gateway_proxy_allowed(valid)
+        assert not dashboard._gateway_proxy_allowed(invalid)
+    finally:
+        sys.modules.pop("convomitra.dashboard", None)
+        if previous is not None:
+            sys.modules["convomitra.dashboard"] = previous
 
 
 def test_child_environment_does_not_inherit_api_secrets(tmp_path, monkeypatch):
