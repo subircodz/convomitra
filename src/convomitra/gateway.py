@@ -52,6 +52,7 @@ SESSION_SECONDS = 12 * 60 * 60
 LEGACY_DASHBOARD_URL = os.environ.get("CONVOMITRA_OWNER_DASHBOARD_URL", "http://127.0.0.1:8780")
 PUBLIC_BASE_URL = os.environ.get("CONVOMITRA_PUBLIC_BASE_URL", "").rstrip("/")
 EDGE_PROXY_SECRET = os.environ.get("CONVOMITRA_EDGE_PROXY_SECRET", "")
+OWNER_PROXY_TOKEN = os.environ.get("CONVOMITRA_GATEWAY_PROXY_TOKEN", "")
 GOOGLE_CLIENT_ID = os.environ.get("CONVOMITRA_GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.environ.get("CONVOMITRA_GOOGLE_CLIENT_SECRET", "")
 SMTP_READY = all(os.environ.get(k) for k in (
@@ -244,6 +245,7 @@ class TenantRuntime:
         self.connector_dir = self.root / "connector"
         self.app_db = self.root / "application.sqlite3"
         self.connector_port = _free_port()
+        self.proxy_token = secrets.token_urlsafe(32)
         self.dashboard_port = _free_port()
         while self.dashboard_port == self.connector_port:
             self.dashboard_port = _free_port()
@@ -309,6 +311,8 @@ class TenantRuntime:
                 "CONVOMITRA_OLLAMA_MODEL": "phi3:mini",
                 "CONVOMITRA_ENABLE_OUTBOUND_DISPATCH": "false",
                 "CONVOMITRA_DISABLE_PROJECT_DOTENV": "true",
+                "CONVOMITRA_GATEWAY_PROXY_MODE": "true",
+                "CONVOMITRA_GATEWAY_PROXY_TOKEN": self.proxy_token,
             })
             if not self._alive(self.dashboard_process):
                 log_fd = os.open(self.root / "dashboard.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
@@ -563,7 +567,12 @@ def _csrf_ok(handler: BaseHTTPRequestHandler, session_token: str) -> bool:
     )
 
 
-def _proxy(handler: BaseHTTPRequestHandler, runtime_url: str) -> None:
+def _proxy(
+    handler: BaseHTTPRequestHandler,
+    runtime_url: str,
+    *,
+    proxy_token: str | None = None,
+) -> None:
     path = urllib.parse.urlsplit(handler.path).path
     if path == "/api/inbound" or not path.startswith("/api/"):
         _json(handler, 404, {"error": "Not found."})
@@ -584,7 +593,10 @@ def _proxy(handler: BaseHTTPRequestHandler, runtime_url: str) -> None:
         runtime_url + handler.path,
         data=body,
         method=handler.command,
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            **({"X-Convomitra-Gateway-Token": proxy_token} if proxy_token else {}),
+        },
     )
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
@@ -642,10 +654,14 @@ class GatewayHandler(BaseHTTPRequestHandler):
             if not account:
                 return _json(self, 401, {"error": "Sign in required."})
             if account["role"] == "admin":
-                return self._proxy_owner("/")
+                return self._proxy_owner("/dashboard")
             try:
                 runtime = RUNTIMES.ensure(account["id"])
-                return _proxy_html(self, f"http://127.0.0.1:{runtime.dashboard_port}/")
+                return _proxy_html(
+                    self,
+                    f"http://127.0.0.1:{runtime.dashboard_port}/dashboard",
+                    proxy_token=runtime.proxy_token,
+                )
             except Exception:
                 return _json(self, 503, {
                     "error": "CONVOMITRA is currently offline. Please contact Subir to turn on the server."
@@ -670,10 +686,14 @@ class GatewayHandler(BaseHTTPRequestHandler):
             if not account:
                 return _json(self, 401, {"error": "Sign in required."})
             if account["role"] == "admin":
-                return _proxy(self, LEGACY_DASHBOARD_URL)
+                return _proxy(self, LEGACY_DASHBOARD_URL, proxy_token=OWNER_PROXY_TOKEN)
             try:
                 runtime = RUNTIMES.ensure(account["id"])
-                return _proxy(self, f"http://127.0.0.1:{runtime.dashboard_port}")
+                return _proxy(
+                    self,
+                    f"http://127.0.0.1:{runtime.dashboard_port}",
+                    proxy_token=runtime.proxy_token,
+                )
             except Exception:
                 return _json(self, 503, {
                     "error": "CONVOMITRA is currently offline. Please contact Subir to turn on the server."
@@ -681,7 +701,9 @@ class GatewayHandler(BaseHTTPRequestHandler):
         return _json(self, 404, {"error": "Not found."})
 
     def _proxy_owner(self, path: str) -> None:
-        return _proxy_html(self, LEGACY_DASHBOARD_URL + path)
+        return _proxy_html(
+            self, LEGACY_DASHBOARD_URL + path, proxy_token=OWNER_PROXY_TOKEN
+        )
 
     def _portal(self, authenticated: dict[str, str] | None = None) -> None:
         html = (ROOT / "src/convomitra/gateway.html").read_text(encoding="utf-8")
@@ -863,7 +885,16 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 changed = ACCOUNTS.disable_account(account["id"], target_id)
                 RUNTIMES.stop(target_id)
                 return _json(self, 200, {"disabled": changed})
-            return _json(self, 404, {"error": "Not found."})
+            if account["role"] == "admin":
+                return _proxy(
+                    self, LEGACY_DASHBOARD_URL, proxy_token=OWNER_PROXY_TOKEN
+                )
+            runtime = RUNTIMES.ensure(account["id"])
+            return _proxy(
+                self,
+                f"http://127.0.0.1:{runtime.dashboard_port}",
+                proxy_token=runtime.proxy_token,
+            )
         except (ValueError, PermissionError, KeyError) as exc:
             return _json(self, 400, {"error": str(exc)})
         except Exception:
@@ -902,9 +933,21 @@ def _session_json(handler: BaseHTTPRequestHandler, account: dict[str, str]) -> N
     handler.wfile.write(payload)
 
 
-def _proxy_html(handler: BaseHTTPRequestHandler, url: str) -> None:
+def _proxy_html(
+    handler: BaseHTTPRequestHandler,
+    url: str,
+    *,
+    proxy_token: str | None = None,
+) -> None:
     try:
-        with urllib.request.urlopen(url, timeout=8) as response:
+        request = urllib.request.Request(
+            url,
+            headers=(
+                {"X-Convomitra-Gateway-Token": proxy_token}
+                if proxy_token else {}
+            ),
+        )
+        with urllib.request.urlopen(request, timeout=8) as response:
             body = response.read()
             content_type = response.headers.get("Content-Type", "text/html; charset=utf-8")
         handler.send_response(200)
@@ -926,6 +969,8 @@ def main() -> None:
             raise RuntimeError("CONVOMITRA_PUBLIC_BASE_URL must be an HTTPS origin.")
         if len(EDGE_PROXY_SECRET) < 32:
             raise RuntimeError("Set CONVOMITRA_EDGE_PROXY_SECRET to a random value of at least 32 characters.")
+        if len(OWNER_PROXY_TOKEN) < 32:
+            raise RuntimeError("Set CONVOMITRA_GATEWAY_PROXY_TOKEN in both gateway and dashboard environments.")
     if not ACCOUNTS.list_accounts_for_bootstrap():
         username = os.environ.get("CONVOMITRA_BOOTSTRAP_USERNAME", "")
         password = os.environ.get("CONVOMITRA_BOOTSTRAP_PASSWORD", "")
