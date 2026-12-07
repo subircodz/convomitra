@@ -9,9 +9,11 @@ from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import unquote
+from http.cookies import SimpleCookie
+from urllib.parse import parse_qs, unquote, urlsplit
 from urllib.request import Request, urlopen
 
+from convomitra.auth import AuthError, AuthStore
 from convomitra.config import load_project_environment
 from convomitra.core.communication import (
     CommunicationTone,
@@ -39,6 +41,10 @@ CONNECTOR_URL = os.environ.get("CONVOMITRA_CONNECTOR_URL", "http://127.0.0.1:876
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("CONVOMITRA_DASHBOARD_PORT", "8780"))
 HTML_PATH = Path(__file__).with_name("dashboard.html")
+AUTH_HTML_PATH = Path(__file__).with_name("auth.html")
+AUTH = AuthStore(APP_DB)
+_OAUTH_PENDING: dict[str, tuple[str, int]] = {}
+_OAUTH_LOCK = threading.Lock()
 _LIVE_DRAFT_LOCK = threading.Lock()
 
 
@@ -220,6 +226,57 @@ class DashboardHandler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             print("dashboard: client disconnected before response completed.", flush=True)
 
+    def _session_token(self) -> str:
+        cookie = SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie", ""))
+            morsel = cookie.get("convomitra_session")
+            return morsel.value if morsel else ""
+        except Exception:
+            return ""
+
+    def _user(self) -> dict | None:
+        return AUTH.get_session_user(self._session_token())
+
+    def _set_session_cookie(self, token: str, *, clear: bool = False) -> None:
+        secure = os.environ.get("CONVOMITRA_COOKIE_SECURE", "true").strip().lower() not in {
+            "0", "false", "no"
+        }
+        value = "" if clear else token
+        max_age = 0 if clear else 60 * 60 * 24 * 7
+        cookie = (
+            f"convomitra_session={value}; Path=/; HttpOnly; SameSite=Lax; "
+            f"Max-Age={max_age}" + ("; Secure" if secure else "")
+        )
+        self.send_header("Set-Cookie", cookie)
+
+    def _redirect(self, location: str, *, session: str | None = None, clear: bool = False) -> None:
+        self.send_response(302)
+        if session is not None or clear:
+            self._set_session_cookie(session or "", clear=clear)
+        self.send_header("Location", location)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
+    def _origin_ok(self) -> bool:
+        origin = self.headers.get("Origin")
+        if not origin:
+            return False
+        try:
+            return urlsplit(origin).netloc.lower() == self.headers.get("Host", "").lower()
+        except ValueError:
+            return False
+
+    def _require_admin(self) -> dict | None:
+        user = self._user()
+        if user is None:
+            self._json(401, {"error": "Sign in to continue.", "login": "/login"})
+            return None
+        if user["role"] != "admin":
+            self._json(403, {"error": "This account is registered but has not been granted access to this private workspace."})
+            return None
+        return user
+
     def _body(self) -> dict:
         length = int(self.headers.get("Content-Length", "0"))
         if length > 16_384:
@@ -232,7 +289,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return value
 
     def do_GET(self) -> None:
-        if self.path == "/public-status":
+        parsed = urlsplit(self.path)
+        route = parsed.path
+        query = parse_qs(parsed.query)
+        if route == "/public-status":
             body = json.dumps({"service": "CONVOMITRA", "status": "online"}).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -241,7 +301,56 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if self.path == "/" or self.path == "/index.html":
+        if route == "/auth/verify":
+            try:
+                AUTH.verify_email(query.get("token", [""])[0])
+                return self._redirect("/login?verified=1")
+            except AuthError:
+                return self._redirect("/login?verified=0")
+        if route == "/auth/google":
+            try:
+                state = secrets.token_urlsafe(32)
+                nonce = secrets.token_urlsafe(32)
+                with _OAUTH_LOCK:
+                    _OAUTH_PENDING[state] = (nonce, int(datetime.now(UTC).timestamp()) + 600)
+                target = AUTH.google_authorize_url(state, nonce)
+                return self._redirect(target)
+            except AuthError as exc:
+                return self._json(503, {"error": str(exc)})
+        if route == "/auth/google/callback":
+            state = query.get("state", [""])[0]
+            code = query.get("code", [""])[0]
+            with _OAUTH_LOCK:
+                pending = _OAUTH_PENDING.pop(state, None)
+            if not pending or pending[1] < int(datetime.now(UTC).timestamp()) or not code:
+                return self._redirect("/login?google=failed")
+            try:
+                id_token = AUTH.exchange_google_code(code)
+                user = AUTH.authenticate_google(id_token, pending[0])
+                return self._redirect("/", session=AUTH.create_session(user))
+            except AuthError:
+                return self._redirect("/login?google=failed")
+        if route in {"/login", "/signup"}:
+            try:
+                body = AUTH_HTML_PATH.read_bytes()
+            except OSError:
+                return self._json(500, {"error": "Authentication page is missing."})
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if route == "/auth/me":
+            user = self._user()
+            return self._json(200, {"authenticated": bool(user), "user": user})
+        user = self._user()
+        if route == "/" or route == "/index.html":
+            if not user:
+                return self._redirect("/login")
+            if user["role"] != "admin":
+                return self._json(403, {"error": "Account registered. Workspace access requires administrator provisioning."})
             try:
                 body = HTML_PATH.read_bytes()
             except OSError:
@@ -252,6 +361,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
+            return
+        if not self._require_admin():
             return
         try:
             if self.path == "/api/overview":
@@ -304,6 +415,59 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._json(503, {"error": str(exc)})
 
     def do_POST(self) -> None:
+        if self.path == "/auth/signup":
+            if not self._origin_ok():
+                return self._json(403, {"error": "Invalid request origin."})
+            try:
+                data = self._body()
+                message = AUTH.create_email_account(
+                    str(data.get("name", "")), str(data.get("email", "")),
+                    str(data.get("password", "")),
+                )
+                return self._json(202, {"message": message})
+            except AuthError as exc:
+                return self._json(400, {"error": str(exc)})
+        if self.path == "/auth/login":
+            if not self._origin_ok():
+                return self._json(403, {"error": "Invalid request origin."})
+            try:
+                data = self._body()
+                user = AUTH.authenticate_password(
+                    str(data.get("email", "")), str(data.get("password", "")),
+                )
+                token = AUTH.create_session(user)
+                body = json.dumps({"user": user}).encode("utf-8")
+                self.send_response(200)
+                self._set_session_cookie(token)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            except AuthError as exc:
+                return self._json(401, {"error": str(exc)})
+        if self.path == "/auth/logout":
+            if not self._origin_ok():
+                return self._json(403, {"error": "Invalid request origin."})
+            AUTH.revoke_session(self._session_token())
+            self.send_response(200)
+            self._set_session_cookie("", clear=True)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", "2")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b"{}")
+            return
+        if self.path == "/api/inbound":
+            token = CONNECTOR_TOKEN.read_text(encoding="utf-8").strip()
+            if self.headers.get("Authorization") != "Bearer " + token:
+                return self._json(401, {"error": "Unauthorized."})
+        else:
+            if not self._origin_ok():
+                return self._json(403, {"error": "Invalid request origin."})
+            if not self._require_admin():
+                return
         try:
             if self.path == "/api/settings":
                 data = self._body()
@@ -388,6 +552,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._json(400, {"error": str(exc)})
 
     def do_DELETE(self) -> None:
+        if not self._origin_ok():
+            return self._json(403, {"error": "Invalid request origin."})
+        if not self._require_admin():
+            return
         try:
             prefix = "/api/contacts/"
             suffix = "/candidate"
