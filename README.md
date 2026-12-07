@@ -147,8 +147,8 @@ This project is in active core development. Deterministic policy, persistence, o
 | WhatsApp integration | Under investigation |
 | Group monitoring end to end | Planned; deterministic matching and schedule primitives implemented |
 | Configurable schedule | Schedule evaluation implemented; persistent owner configuration and provider integration remain outstanding |
-| Approved-contact policy | Implemented in the provider-independent core |
-| Profile-aware conversation drafting | Implemented with SQLite history, relationship-specific prompts, conservative action parsing, Ollama adapter, and experimental NVIDIA Nemotron adapter; not connected to WhatsApp |
+| Candidate contact allowlist | Implemented in the provider-independent core and exposed in the simulator CLI; only explicitly added candidates are eligible |
+| Conversation drafting and contact-style evidence | Implemented with SQLite history, relationship-aware prompts, bounded owner-authored examples from the same contact, Ollama adapter, and experimental NVIDIA Nemotron adapter; not connected to WhatsApp |
 | Contact communication profiles and bounded context models | Implemented and tested; history persistence and model prompt integration now implemented |
 | Language generation and automatic language detection | Ollama and NVIDIA adapters plus simulator implemented; language quality, automatic detection, and code-switching validation pending. Repeatable synthetic evaluation protocol documented |
 | Dashboard | Design direction documented, implementation not started |
@@ -176,15 +176,38 @@ You can test the real conversation engine without another person messaging you a
 
    The default model is `phi3:mini`. If it is not installed, run `ollama pull phi3:mini`.
 
-3. Start the local simulator:
+3. Add the contacts you want to test as candidates. Use stable provider contact IDs; repeat the flag for multiple contacts:
 
    ```bash
-   python -m convomitra.simulator
+   python -m convomitra.simulator --add-candidate friend-1 --add-candidate friend-2
+   python -m convomitra.simulator --list-candidates
    ```
 
-4. Choose a synthetic contact profile and type messages at the prompt. Type `/exit` to stop.
+4. Import a WhatsApp text export for one candidate using the explicit author mapping below, or start with a fresh conversation:
 
-The simulator uses a temporary SQLite database and a synthetic, explicitly approved contact. It does not automatically add generated drafts to history: after a reply, you must confirm that you actually sent it before the simulator records it as an owner message. It asks whether you actually sent each proposed reply and adds it to simulated owner history only after you explicitly confirm. Unconfirmed drafts are never treated as facts or sent messages. It prints proposed replies, reactions, no-response decisions, and review requirements. **It never connects to WhatsApp and has no message-send capability.** The temporary conversation is discarded when the simulator exits.
+   ```bash
+   python -m convomitra.simulator --contact-id friend-1
+   ```
+
+   No manual relationship or tone profile is required. The model receives the relevant same-contact history and safe owner-authored style examples. Type `/exit` to stop.
+
+Historical WhatsApp text exports can be imported for one candidate contact after you explicitly map the two author labels. Preview first, then repeat without `--dry-run` to confirm the import:
+
+   ```bash
+   python -m convomitra.import_whatsapp --file "/path/to/WhatsApp Chat.txt" --database ~/.local/share/convomitra/simulator.sqlite3 --contact-id friend-1 --owner-name "Your export name" --contact-name "Friend's export name" --dry-run
+   ```
+
+   Remove `--dry-run` to see the same counts and confirm before writing messages to the local database. The importer skips unknown author labels and never guesses which side is yours. The default date format is day/month/year; use `--date-format` if your export uses another order. Imported text remains local until a hosted model is used; sending prompts to NVIDIA means the relevant conversation context is processed by NVIDIA.
+
+The simulator uses a persistent SQLite database at `~/.local/share/convomitra/simulator.sqlite3` by default. You can add candidate contact IDs, list them, and revoke them without creating manual communication profiles. For example:
+
+   ```bash
+   python -m convomitra.simulator --add-candidate friend-1 --add-candidate friend-2
+   python -m convomitra.simulator --list-candidates
+   python -m convomitra.simulator --contact-id friend-1
+   ```
+
+   Use `--database PATH` to choose another local database. The selected contact must already be on the candidate list. The simulator retains that contact's history across runs. It does not automatically add generated drafts to history: after a reply, you must confirm that you actually sent it before the simulator records it as an owner-authored message. Unconfirmed drafts are never treated as facts or style examples. Before each generation, the engine supplies a bounded set of safe owner-authored examples from that exact contact as style evidence; incoming messages are context only. **It never connects to WhatsApp and has no message-send capability.**
 
 You can select another Ollama model with `--model MODEL_NAME`, change the local endpoint with `--base-url URL`, or adjust the request timeout with `--timeout SECONDS`.
 
@@ -197,7 +220,7 @@ export NVIDIA_API_KEY="$(python -c 'import json,pathlib; print(json.loads((pathl
 python -m convomitra.simulator --provider nvidia
 ```
 
-The example above reads the existing OpenCode NVIDIA credential into the current shell environment without printing it. It assumes the OpenCode credential file exists at the standard Linux path. Alternatively, set `NVIDIA_API_KEY` through your own secret manager. Never paste the key into source code, chat, or Git. NVIDIA receives the synthetic conversation text typed into the simulator.
+The example above reads the existing OpenCode NVIDIA credential into the current shell environment without printing it. It assumes the OpenCode credential file exists at the standard Linux path. Alternatively, set `NVIDIA_API_KEY` through your own secret manager. Never paste the key into source code, chat, or Git. NVIDIA receives the bounded conversation history and style examples supplied to the simulator, which may include imported personal chat text.
 
 The NVIDIA adapter uses the OpenAI-compatible chat-completions endpoint, requests JSON mode, and disables Nemotron thinking for short structured conversation decisions. Empty final content and token-truncated responses are rejected. Ollama remains the default local provider and fallback.
 

@@ -154,3 +154,22 @@ A saved phone contact can help identify a sender, but being saved in the address
 ### Learning and trust boundaries
 
 Only reliably attributed, actually sent owner messages can teach the owner's style. Incoming contact messages supply context, not owner-style examples. Displayed or unconfirmed AI drafts are never learning inputs. Per-contact history and examples must never leak into another contact's generation context. Historical exports require an explicit import and confirmed author mapping; live WhatsApp event access is limited to the verified provider capabilities. This system uses profile aggregation and retrieval, not automatic model fine-tuning.
+
+
+## Implementation checkpoint: contact candidates and prompt-time style evidence
+
+The first implementation increment adds a persistent candidate allowlist and automatic style evidence to the existing conversation engine:
+
+- A candidate is an explicitly enabled sender ID in the SQLite approved-contact store. Candidates can be added, listed, or revoked through the local simulator CLI. No manual relationship/tone profile is required to add one.
+- The engine selects up to five safe owner-authored examples from the stored history for that exact contact (separately from the latest-message context window) and supplies them to Nemotron as writing-style evidence.
+- Incoming messages are excluded from the style examples. The examples are contact-scoped and are not reused for another sender.
+- The simulator database now persists between runs. Only drafts that the owner confirms were actually sent are stored as owner-authored messages and can become future style examples.
+
+Limitations at this checkpoint:
+- The importer currently targets WhatsApp Android text-export lines with day/month/year dates and exact two-person author labels. Other export formats, locale variations, and unusual system-message cases need more tests.
+- The current implementation does not create a persistent learned profile or a global owner profile; it infers style from bounded examples at each generation.
+- Live WhatsApp history ingestion and outgoing-message confirmation are not connected.
+- Sensitive-content filtering is currently a conservative lexical screen, not a comprehensive privacy classifier.
+- The deterministic post-generation guard remains incomplete for semantic and multilingual hallucinations.
+
+Do not describe this checkpoint as completed style learning or enable real auto-send on its basis alone.

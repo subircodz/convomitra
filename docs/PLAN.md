@@ -112,13 +112,15 @@ Progress:
 - Bounded chronological conversation-context models implemented. Context must end with an inbound message from the relevant contact.
 - Profile persistence is separate from contact approval. Saving a profile never approves a sender.
 - SQLite conversation history implemented, isolated by provider and contact, with duplicate event protection and bounded chronological reads.
-- Conversation engine implemented: it checks explicit contact approval and sender classification, loads the contact profile and recent history, and only then asks the model for a structured reply/reaction/no-response/review decision.
+- Conversation engine implemented: it checks explicit candidate approval and sender classification, loads the contact profile and recent history, extracts bounded style examples only from owner-authored messages in that same contact history, and then asks the model for a structured reply/reaction/no-response/review decision. Incoming messages are never style examples.
+- Candidate allowlist can be managed from the simulator CLI without creating manual per-contact communication profiles.
+- Simulator now uses persistent SQLite history by default, so owner-confirmed replies and later inbound turns remain available across runs. A selected test contact must first be added to the candidate list.\n- Added an explicit WhatsApp text-export importer: the owner supplies exact owner/contact author labels, reviews a dry-run count, and confirms before local import. Unknown author labels are skipped rather than guessed.\n- Style evidence is selected from owner-authored messages across the stored contact history, separately from the bounded recent conversation window.
 - Prompt policy applies relationship tone, language preference, humour and teasing permissions, grounding rules, and human-review guidance. Explicit rules prohibit unsupported owner facts and accepting or scheduling meeting commitments without an owner decision.
 - Ollama adapter implemented using the Python standard library, defaulting to phi3:mini. No network/model calls run in CI.
 - NVIDIA Nemotron adapter implemented using the Python standard library and NVIDIA's OpenAI-compatible chat-completions API. It defaults to Nemotron 3.5 Lightning, requires NVIDIA_API_KEY from the environment, requests JSON mode, disables thinking for short conversation tasks, and rejects missing or token-truncated final content. No live API calls run in CI.
-- Local simulator supports explicit Ollama and NVIDIA provider selection; Ollama remains the default local fallback.
+- Local simulator supports explicit Ollama and NVIDIA provider selection; Ollama remains the default local fallback. It now persists history between runs and supports add/list/remove candidate-contact operations.
 - A repeatable synthetic model-evaluation set and scoring rubric are documented in docs/MODEL_EVALUATION.md. Live model quality is not yet validated across all target languages.
-- Interactive local conversation simulator implemented for Ollama and NVIDIA. It creates an isolated temporary database and synthetic approved contact. Proposed replies enter simulated owner history only after explicit owner confirmation that the draft was actually sent. It has no WhatsApp connection or send operation.
+- Interactive local conversation simulator implemented for Ollama and NVIDIA. It uses a persistent local database and an explicitly approved candidate contact. Proposed replies enter history only after explicit owner confirmation that the draft was actually sent. It has no WhatsApp connection or send operation.
 - Simulator diagnostic mode implemented with `--debug-llm`; on a rejected completion it can display the raw model output for inspection. Diagnostics are opt-in because completions may contain private conversation text.
 - Drafting is separate from sending. The engine exposes no WhatsApp send operation; conservative profiles require owner review.
 
@@ -258,3 +260,14 @@ This extension must be implemented and evaluated before claiming that CONVOMITRA
 The intended user experience is message-driven. When a message arrives, CONVOMITRA identifies the sender, checks whether the sender and message are eligible for automation, retrieves that sender's conversation history, infers relationship/tone/language and the owner's style in that conversation, and supplies compact relevant context to Nemotron. A global style profile may supplement this context. Per-contact style profiles/examples are generated and maintained automatically; the owner must not have to manually configure one profile per contact. Profile inspection and overrides are optional controls, not onboarding requirements.
 
 Implementation must prioritise this automatic path over building a manual profile-management workflow. Keep explicit contact eligibility and safety controls separate from style profiling.
+
+
+### Stage 3 implementation increment: candidate contacts and automatic style evidence
+
+Status: Implemented in feature branch; pending automated CI verification
+
+- The existing SQLite contact allowlist is the candidate list. Candidate IDs can be added, listed, and revoked from the simulator CLI. Adding a candidate does not require a manual relationship/tone profile.
+- Before generation, the engine selects a small bounded set of safe owner-authored messages from that exact contact's history and includes them as style evidence for Nemotron.
+- Incoming messages are excluded from owner-style examples. The evidence is used to imitate writing patterns, not to copy factual claims or establish the owner's current state.
+- The simulator now keeps its SQLite history across runs. Only owner-confirmed sent drafts are recorded as owner-authored examples.
+- This is prompt-time contact-specific style evidence, not a persistent learned profile, model fine-tuning, global style model, or live WhatsApp integration. The explicit historical text-export importer is implemented, but more export variants and attribution edge cases still need validation.

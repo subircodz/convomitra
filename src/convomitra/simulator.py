@@ -3,15 +3,11 @@
 from __future__ import annotations
 
 import argparse
-import tempfile
+import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from convomitra.core.communication import (
-    ContactCommunicationProfile,
-    ConversationMessage,
-    Relationship,
-)
+from convomitra.core.communication import ConversationMessage
 from convomitra.core.contact_policy import SenderKind
 from convomitra.core.contact_profiles import ContactProfileStore
 from convomitra.core.contacts import ApprovedContactStore
@@ -26,14 +22,6 @@ from convomitra.llm.nvidia import (
     NvidiaNemotronTextGenerator,
 )
 from convomitra.llm.ollama import OllamaTextGenerator
-
-RELATIONSHIPS = {
-    "1": ("Elder", Relationship.ELDER),
-    "2": ("Manager", Relationship.MANAGER),
-    "3": ("Friend", Relationship.FRIEND),
-    "4": ("Close friend", Relationship.CLOSE_FRIEND),
-    "5": ("Other / conservative", Relationship.OTHER),
-}
 
 
 class DiagnosticTextGenerator:
@@ -53,21 +41,14 @@ class DiagnosticTextGenerator:
 def build_simulation_engine(
     database_path: str | Path,
     *,
-    relationship: Relationship,
     generator,
 ) -> ConversationEngine:
-    """Build an isolated engine with one explicitly approved synthetic contact."""
-    contact_id = "local-simulator-contact"
-    approved = ApprovedContactStore(database_path)
-    approved.approve(contact_id)
-    profiles = ContactProfileStore(database_path)
-    profiles.save(ContactCommunicationProfile.for_relationship(contact_id, relationship))
-    history = ConversationHistoryStore(database_path)
+    """Build an engine that uses stored history without requiring a manual profile."""
     return ConversationEngine(
-        provider="local-simulator",
-        approved_contacts=approved,
-        profiles=profiles,
-        history=history,
+        provider="local",
+        approved_contacts=ApprovedContactStore(database_path),
+        profiles=ContactProfileStore(database_path),
+        history=ConversationHistoryStore(database_path),
         generator=generator,
     )
 
@@ -77,10 +58,9 @@ def run_chat(
     *,
     diagnostic_generator: DiagnosticTextGenerator | None = None,
     debug_llm: bool = False,
+    contact_id: str,
 ) -> None:
-    """Read synthetic inbound turns; only owner-confirmed replies enter history."""
-    contact_id = "local-simulator-contact"
-    turn = 0
+    """Read test turns; only owner-confirmed replies enter persistent history."""
     print("\nLocal simulation only. Nothing is sent to WhatsApp.")
     print("Type /exit to stop. Use one message per line.\n")
     while True:
@@ -95,10 +75,15 @@ def run_chat(
         if not incoming:
             continue
 
-        turn += 1
-        now = datetime.now(UTC) + timedelta(seconds=turn)
+        message_id = f"sim-inbound-{uuid.uuid4().hex}"
+        now = datetime.now(UTC)
+        previous = engine.history.get_recent(
+            provider="local", contact_id=contact_id, limit=1
+        )
+        if previous and now <= previous[-1].sent_at:
+            now = previous[-1].sent_at + timedelta(microseconds=1)
         message = ConversationMessage(
-            message_id=f"sim-inbound-{turn}",
+            message_id=message_id,
             sender_id=contact_id,
             text=incoming,
             sent_at=now,
@@ -138,18 +123,18 @@ def run_chat(
                     "Did you actually send this draft? [y/N]: "
                 ).strip().lower()
             except (EOFError, KeyboardInterrupt):
-                print("\\nDraft not added to history.")
+                print("\nDraft not added to history.")
                 return
             if confirmation in {"y", "yes"}:
                 owner_message = ConversationMessage(
-                    message_id=f"sim-owner-{turn}",
+                    message_id=f"sim-owner-{uuid.uuid4().hex}",
                     sender_id="simulated-owner",
                     text=draft.text,
                     sent_at=now + timedelta(microseconds=1),
                     is_from_owner=True,
                 )
                 engine.history.add_message(
-                    provider="local-simulator",
+                    provider="local",
                     contact_id=contact_id,
                     message=owner_message,
                 )
@@ -162,6 +147,39 @@ def run_chat(
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Test CONVOMITRA's conversation engine locally without WhatsApp."
+    )
+    parser.add_argument(
+        "--database",
+        type=Path,
+        default=Path.home() / ".local/share/convomitra/simulator.sqlite3",
+        help=(
+            "Persistent local simulator database "
+            "(default: ~/.local/share/convomitra/simulator.sqlite3)."
+        ),
+    )
+    parser.add_argument(
+        "--contact-id",
+        default="local-simulator-contact",
+        help="Stable test contact ID whose conversation history is reused.",
+    )
+    parser.add_argument(
+        "--add-candidate",
+        action="append",
+        default=[],
+        metavar="CONTACT_ID",
+        help="Add an explicitly approved personal contact ID; may be repeated.",
+    )
+    parser.add_argument(
+        "--remove-candidate",
+        action="append",
+        default=[],
+        metavar="CONTACT_ID",
+        help="Revoke an approved contact ID; may be repeated.",
+    )
+    parser.add_argument(
+        "--list-candidates",
+        action="store_true",
+        help="List currently approved contact IDs and exit.",
     )
     parser.add_argument(
         "--provider",
@@ -183,7 +201,9 @@ def main() -> None:
         help="Optional provider API base URL.",
     )
     parser.add_argument(
-        "--timeout", type=float, default=None,
+        "--timeout",
+        type=float,
+        default=None,
         help="Request timeout in seconds (default: 90 Ollama, 120 NVIDIA).",
     )
     parser.add_argument(
@@ -193,13 +213,22 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    print("Choose a synthetic contact profile:")
-    for key, (label, _) in RELATIONSHIPS.items():
-        print(f"  {key}. {label}")
-    choice = input("Profile [1-5]: ").strip()
-    if choice not in RELATIONSHIPS:
-        parser.error("Choose a profile from 1 to 5.")
-    label, relationship = RELATIONSHIPS[choice]
+    candidate_store = ApprovedContactStore(args.database)
+    for candidate_id in args.add_candidate:
+        candidate_store.approve(candidate_id)
+    for candidate_id in args.remove_candidate:
+        candidate_store.revoke(candidate_id)
+    if args.list_candidates:
+        for candidate_id in candidate_store.list_approved():
+            print(candidate_id)
+        return
+    if args.add_candidate or args.remove_candidate:
+        print("Candidate list updated.")
+        return
+    if not candidate_store.is_approved(args.contact_id):
+        parser.error(
+            "This contact is not a candidate. Add it first with --add-candidate CONTACT_ID."
+        )
 
     if args.provider == "nvidia":
         model = args.model or DEFAULT_NVIDIA_MODEL
@@ -219,20 +248,21 @@ def main() -> None:
         )
 
     diagnostic_generator = DiagnosticTextGenerator(generator)
-    with tempfile.TemporaryDirectory(prefix="convomitra-sim-") as temp_dir:
-        engine = build_simulation_engine(
-            Path(temp_dir) / "simulation.sqlite3",
-            relationship=relationship,
-            generator=diagnostic_generator,
-        )
-        print(f"\nProfile: {label} | Provider: {args.provider} | Model: {model}")
-        if args.debug_llm:
-            print("LLM diagnostics enabled. Raw completions may contain private conversation text.")
-        run_chat(
-            engine,
-            diagnostic_generator=diagnostic_generator,
-            debug_llm=args.debug_llm,
-        )
+    engine = build_simulation_engine(
+        args.database,
+        generator=diagnostic_generator,
+    )
+    print(f"\nContact: {args.contact_id} | Provider: {args.provider} | Model: {model}")
+    print(f"History database: {args.database}")
+    print("No manual contact profile is required; the prompt infers style from stored history.")
+    if args.debug_llm:
+        print("LLM diagnostics enabled. Raw completions may contain private conversation text.")
+    run_chat(
+        engine,
+        diagnostic_generator=diagnostic_generator,
+        debug_llm=args.debug_llm,
+        contact_id=args.contact_id,
+    )
 
 
 if __name__ == "__main__":
