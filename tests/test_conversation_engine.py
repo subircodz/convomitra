@@ -82,6 +82,29 @@ def test_engine_reads_history_and_manager_profile_before_generation(tmp_path) ->
     assert draft.text is None
 
 
+def test_whatsapp_reply_reference_is_explicitly_included_in_prompt(tmp_path) -> None:
+    engine, generator = setup_engine(
+        tmp_path,
+        {"action": "reply", "text": "Oh, I meant that earlier message.", "reaction": None},
+        relationship=Relationship.CLOSE_FRIEND,
+    )
+    result = engine.draft_for_inbound(
+        make_message("reply-event", "contact-1", "No, I meant the other one.", 2),
+        sender_kind=SenderKind.PERSONAL,
+        reply_reference={
+            "message_id": "old-owner-message",
+            "sender": "owner",
+            "text": "Are you coming tomorrow?",
+        },
+    )
+    prompt = generator.prompts[0]
+    assert '"message_id": "old-owner-message"' in prompt
+    assert '"sender": "owner"' in prompt
+    assert '"text": "Are you coming tomorrow?"' in prompt
+    assert "latest inbound message is a WhatsApp reply" in prompt
+    assert result.status is DraftStatus.READY
+
+
 def test_friend_profile_controls_playfulness_and_elder_profile_blocks_it(tmp_path) -> None:
     engine, generator = setup_engine(
         tmp_path, {"action": "reply", "text": "Haha, you are impossible!", "reaction": None},
@@ -199,10 +222,7 @@ def test_prompt_includes_language_and_grounding_rules(tmp_path) -> None:
     assert "Assamese and Bengali are distinct languages." in generator.prompts[0]
     assert "Do not initiate a topic or send a follow-up." in generator.prompts[0]
     assert "Do not guess, infer, or make up an answer." in generator.prompts[0]
-    assert (
-        "Do not choose human_review merely because the decision is unknown."
-        in generator.prompts[0]
-    )
+    assert "Do not choose human_review merely because the decision is unknown." in generator.prompts[0]
     assert "natural, brief deflection" in generator.prompts[0]
 
 
@@ -214,6 +234,43 @@ def test_duplicate_inbound_is_not_generated_twice(tmp_path) -> None:
     assert first.status is DraftStatus.SKIPPED
     assert second.reason == "duplicate_inbound_message"
     assert len(generator.prompts) == 1
+
+
+def test_partner_profile_and_my_style_preference_reach_prompt(tmp_path) -> None:
+    from convomitra.core.communication import LanguagePreference
+    database = tmp_path / "partner.sqlite3"
+    approved = ApprovedContactStore(database)
+    approved.approve("contact-1")
+    profiles = ContactProfileStore(database)
+    profile = ContactCommunicationProfile.for_relationship("contact-1", Relationship.PARTNER)
+    profiles.save(ContactCommunicationProfile(
+        contact_id=profile.contact_id, relationship=profile.relationship,
+        tone=profile.tone, language=LanguagePreference.MY_STYLE,
+        allow_humour=profile.allow_humour, allow_teasing=profile.allow_teasing,
+        allow_reactions=profile.allow_reactions, autonomy=profile.autonomy,
+    ))
+    history = ConversationHistoryStore(database)
+    history.add_message(
+        provider="test", contact_id="contact-1",
+        message=ConversationMessage(
+            message_id="owner-style", sender_id="owner", text="Ami eibhabei kotha kou 😄",
+            sent_at=datetime(2026, 12, 3, tzinfo=UTC), is_from_owner=True,
+        ),
+    )
+    generator = FakeGenerator(json.dumps({"action": "no_response", "reason": "test"}))
+    engine = ConversationEngine(
+        provider="test", approved_contacts=approved, profiles=profiles,
+        history=history, generator=generator,
+    )
+    engine.draft_for_inbound(
+        make_message("partner-inbound", "contact-1", "How was your day?", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    prompt = generator.prompts[0]
+    assert '"relationship": "partner"' in prompt
+    assert '"language_preference": "my_style"' in prompt
+    assert "owner's own observed" in prompt
+    assert "Ami eibhabei kotha kou" in prompt
 
 
 def test_profile_language_preference_is_passed_to_model(tmp_path) -> None:
@@ -319,3 +376,161 @@ def test_grounded_non_commitment_reply_can_pass_deterministic_checks(tmp_path) -
     )
     assert result.action is DraftAction.REPLY
     assert result.status is DraftStatus.READY
+
+
+
+def test_live_generation_context_is_isolated_between_contacts(tmp_path) -> None:
+    database = tmp_path / "shared.sqlite3"
+    approved = ApprovedContactStore(database)
+    approved.approve("friend-a")
+    approved.approve("manager-b")
+    profiles = ContactProfileStore(database)
+    profiles.save(
+        ContactCommunicationProfile.for_relationship("friend-a", Relationship.CLOSE_FRIEND)
+    )
+    profiles.save(
+        ContactCommunicationProfile.for_relationship("manager-b", Relationship.MANAGER)
+    )
+    history = ConversationHistoryStore(database)
+    history.add_message(
+        provider="whatsapp-linked-device",
+        contact_id="friend-a",
+        message=ConversationMessage(
+            message_id="a-owner",
+            sender_id="owner",
+            text="ONLY_FRIEND_A_STYLE",
+            sent_at=datetime(2026, 12, 3, tzinfo=UTC),
+            is_from_owner=True,
+        ),
+    )
+    history.add_message(
+        provider="whatsapp-linked-device",
+        contact_id="manager-b",
+        message=ConversationMessage(
+            message_id="b-owner",
+            sender_id="owner",
+            text="ONLY_MANAGER_B_STYLE",
+            sent_at=datetime(2026, 12, 3, tzinfo=UTC),
+            is_from_owner=True,
+        ),
+    )
+    generator = FakeGenerator(json.dumps({"action": "no_response", "reason": "test"}))
+    engine = ConversationEngine(
+        provider="whatsapp-linked-device",
+        approved_contacts=approved,
+        profiles=profiles,
+        history=history,
+        generator=generator,
+    )
+
+    engine.draft_for_inbound(
+        make_message("a-inbound", "friend-a", "Hello friend", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    engine.draft_for_inbound(
+        make_message("b-inbound", "manager-b", "Hello manager", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+
+    friend_prompt, manager_prompt = generator.prompts
+    assert "ONLY_FRIEND_A_STYLE" in friend_prompt
+    assert "ONLY_MANAGER_B_STYLE" not in friend_prompt
+    assert '"relationship": "close_friend"' in friend_prompt
+    assert '"tone": "playful"' in friend_prompt
+    assert "ONLY_MANAGER_B_STYLE" in manager_prompt
+    assert "ONLY_FRIEND_A_STYLE" not in manager_prompt
+    assert '"relationship": "manager"' in manager_prompt
+    assert '"tone": "professional"' in manager_prompt
+
+
+
+def test_emoji_only_message_does_not_prevent_processing_later_messages(tmp_path) -> None:
+    database = tmp_path / "convomitra.sqlite3"
+    approved = ApprovedContactStore(database)
+    approved.approve("contact-1")
+    profiles = ContactProfileStore(database)
+    profiles.save(ContactCommunicationProfile.for_relationship("contact-1", Relationship.CLOSE_FRIEND))
+    history = ConversationHistoryStore(database)
+    generator = FakeGenerator(json.dumps({"action": "no_response", "reason": "emoji acknowledgement"}))
+    engine = ConversationEngine(
+        provider="test", approved_contacts=approved, profiles=profiles,
+        history=history, generator=generator,
+    )
+
+    first = engine.draft_for_inbound(
+        make_message("emoji", "contact-1", "❤️", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert first.action is DraftAction.NO_RESPONSE
+
+    generator.response = json.dumps({
+        "action": "reply", "text": "I am here. What happened?", "reaction": None,
+    })
+    second = engine.draft_for_inbound(
+        make_message("follow-up", "contact-1", "Are you there?", 2),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    assert second.action is DraftAction.REPLY
+    assert second.status is DraftStatus.READY
+    assert len(generator.prompts) == 2
+    assert "❤️" in generator.prompts[1]
+
+
+def test_prompt_uses_recent_learned_style_and_rechecks_relationship_context(tmp_path) -> None:
+    engine, generator = setup_engine(
+        tmp_path, {"action": "no_response", "reason": "test"},
+        relationship=Relationship.CLOSE_FRIEND,
+    )
+    engine.learned_style_profile = {
+        "sample_count": 80,
+        "recent_sample_count": 30,
+        "language": "english",
+        "tone": "friendly_or_neutral",
+        "emoji_usage": "occasional",
+        "observations": ["Recent owner messages are shorter and less playful."],
+    }
+    engine.draft_for_inbound(
+        make_message("latest", "contact-1", "Can we talk?", 1),
+        sender_kind=SenderKind.PERSONAL,
+    )
+    prompt = generator.prompts[0]
+    assert '"sample_count": 80' in prompt
+    assert '"recent_sample_count": 30' in prompt
+    assert '"language": "english"' in prompt
+    assert "newer, explicit evidence" in prompt
+    assert "Do not keep using an old close-friend" in prompt
+
+def test_live_reply_context_excludes_messages_after_triggering_event(tmp_path) -> None:
+    engine, generator = setup_engine(
+        tmp_path, {"action": "no_response", "reason": "context boundary test"},
+        relationship=Relationship.CLOSE_FRIEND,
+    )
+    future_owner = ConversationMessage(
+        message_id="future-owner",
+        sender_id="owner",
+        text="FUTURE_OWNER_MESSAGE_MUST_NOT_APPEAR",
+        sent_at=datetime(2026, 12, 3, tzinfo=UTC) + timedelta(minutes=2),
+        is_from_owner=True,
+    )
+    future_contact = ConversationMessage(
+        message_id="future-contact",
+        sender_id="contact-1",
+        text="FUTURE_CONTACT_MESSAGE_MUST_NOT_APPEAR",
+        sent_at=datetime(2026, 12, 3, tzinfo=UTC) + timedelta(minutes=3),
+        is_from_owner=False,
+    )
+    engine.history.add_message(
+        provider="test", contact_id="contact-1", message=future_owner,
+    )
+    engine.history.add_message(
+        provider="test", contact_id="contact-1", message=future_contact,
+    )
+
+    current = make_message("current", "contact-1", "CURRENT_TRIGGER_MESSAGE", 1)
+    engine.draft_for_inbound(current, sender_kind=SenderKind.PERSONAL)
+
+    prompt = generator.prompts[0]
+    assert "CURRENT_TRIGGER_MESSAGE" in prompt
+    assert "FUTURE_OWNER_MESSAGE_MUST_NOT_APPEAR" not in prompt
+    assert "FUTURE_CONTACT_MESSAGE_MUST_NOT_APPEAR" not in prompt
+

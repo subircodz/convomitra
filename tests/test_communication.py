@@ -27,6 +27,14 @@ def test_relationship_defaults_are_not_one_size_fits_all() -> None:
     assert friend.allow_humour and friend.allow_teasing
 
 
+def test_partner_profile_defaults_are_warm_without_assuming_teasing() -> None:
+    partner = ContactCommunicationProfile.for_relationship("partner-1", Relationship.PARTNER)
+    assert partner.tone is CommunicationTone.FRIENDLY
+    assert partner.allow_humour
+    assert not partner.allow_teasing
+    assert partner.allow_reactions
+
+
 def test_relationship_defaults_use_selected_natural_autonomy() -> None:
     profile = ContactCommunicationProfile.for_relationship("friend-1", Relationship.FRIEND)
     assert profile.autonomy is AutonomyMode.NATURAL

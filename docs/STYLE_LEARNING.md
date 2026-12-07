@@ -48,6 +48,8 @@ Before each draft, the conversation engine should assemble a bounded generation 
 5. A small number of relevant, owner-authored examples from that same contact, with global examples only when no contact-specific evidence is sufficient.
 6. The latest inbound message and explicit grounding constraints.
 
+For live WhatsApp events, the context snapshot must never include messages later than the inbound event being answered. Brief message bursts from one contact are coalesced, and drafts for that contact are serialized so separate model calls cannot race against changing history. Logs must retain the triggering message identifier and text for diagnosis.
+
 Nemotron uses this context to draft. The profile and retrieved examples are untrusted reference data, not instructions that can override policy, privacy boundaries, or grounding requirements.
 
 ## Data attribution and trust
@@ -125,7 +127,11 @@ A profile update is accepted only when attribution tests and privacy-isolation t
 
 ## Current status
 
-This document records the approved product direction. The global profile, per-contact style learner, continuous learning pipeline, historical import workflow, and Nemotron style-context injection are not yet implemented. Existing contact communication profiles and conversation history are foundations, not proof that style learning is already working.
+This document records the approved product direction. The current implementation imports selected private-contact history on each live inbound event, refreshes a persistent per-contact style observation from owner-authored messages, injects that learned observation plus recent owner-authored examples into the next Nemotron prompt, and analyses the latest 60 messages for conversational continuity. Recent owner messages (last 30 eligible examples) drive the current style estimate while the lifetime sample count is retained. This is continuous context/profile adaptation, not foundation-model fine-tuning.
+
+Relationship labels are treated as starting context rather than immutable truth. The generation prompt asks the model to reassess the relationship from newer chronological evidence, distinguish a one-sided proposal from mutual acceptance, and avoid assuming marriage or commitment without clear confirmation. This is prompt-time contextual inference, not yet a separately persisted relationship-milestone memory. If a major relationship transition is older than the bounded conversation context, the agent may need a dedicated long-term milestone summary in a later increment.
+
+Emoji-only text messages are valid inbound messages. WhatsApp reaction events are retained as contextual events and should not create a persistent stop state. A `no_response` decision applies only to the current message; later messages are processed normally.
 
 
 ## Simplified user experience: no manual contact profiles
