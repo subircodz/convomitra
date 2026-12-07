@@ -75,6 +75,11 @@ def test_tenant_dashboard_proxy_requires_its_private_token(tmp_path, monkeypatch
         invalid = SimpleNamespace(headers={"X-Convomitra-Gateway-Token": "wrong"})
         assert dashboard._gateway_proxy_allowed(valid)
         assert not dashboard._gateway_proxy_allowed(invalid)
+        assert dashboard.DashboardHandler._require_admin(valid)["role"] == "admin"
+        denied = []
+        invalid._json = lambda status, payload: denied.append((status, payload))
+        assert dashboard.DashboardHandler._require_admin(invalid) is None
+        assert denied[0][0] == 403
     finally:
         sys.modules.pop("convomitra.dashboard", None)
         if previous is not None:
