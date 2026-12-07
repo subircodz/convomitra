@@ -7,10 +7,10 @@ import secrets
 import threading
 import traceback
 from datetime import UTC, datetime
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from http.cookies import SimpleCookie
 from urllib.parse import parse_qs, unquote, urlsplit
 from urllib.request import Request, urlopen
 
