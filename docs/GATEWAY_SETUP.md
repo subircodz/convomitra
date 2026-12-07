@@ -54,10 +54,21 @@ CONVOMITRA_BOOTSTRAP_PASSWORD=use-a-unique-password-of-at-least-12-characters
 CONVOMITRA_GATEWAY_PORT=8080
 CONVOMITRA_COOKIE_SECURE=true
 CONVOMITRA_EDGE_PROXY_SECRET=paste-a-64-character-random-hex-secret-here
+CONVOMITRA_GATEWAY_PROXY_TOKEN=paste-a-second-64-character-random-hex-secret-here
 ```
 
-Generate the edge secret with `openssl rand -hex 32` and use that same value
-for `CONVOMITRA_EDGE_PROXY_SECRET` and the Cloudflare Pages `PROXY_SECRET`.
+Generate both secrets independently with `openssl rand -hex 32`. Use the edge
+secret for `CONVOMITRA_EDGE_PROXY_SECRET` and the Cloudflare Pages
+`PROXY_SECRET`. Use the gateway proxy token in both `.gateway.env` and the
+existing owner dashboard `.env`. In the owner dashboard `.env`, also set:
+
+```dotenv
+CONVOMITRA_GATEWAY_PROXY_MODE=true
+CONVOMITRA_GATEWAY_PROXY_TOKEN=the-same-gateway-proxy-token
+```
+
+The gateway proxy token is required for the gateway to reach the owner dashboard
+and each isolated member dashboard. Never expose it to browser code or commit it.
 The gateway creates a private OTP pepper at
 `~/.local/share/convomitra/gateway/otp-pepper`. Back up that file securely.
 Do not delete it after accounts have been created. After the first successful
