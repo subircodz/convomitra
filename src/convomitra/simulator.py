@@ -7,6 +7,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from convomitra.config import load_project_environment
 from convomitra.core.communication import ConversationMessage
 from convomitra.core.contact_policy import SenderKind
 from convomitra.core.contact_profiles import ContactProfileStore
@@ -22,8 +23,6 @@ from convomitra.llm.nvidia import (
     NvidiaNemotronTextGenerator,
 )
 from convomitra.llm.ollama import OllamaTextGenerator
-
-from convomitra.config import load_project_environment
 
 load_project_environment()
 
