@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1422">
+<meta name="description" content="CONVOMITRA is a private, self-hosted AI assistant for thoughtful WhatsApp communication.">
+<title>CONVOMITRA | Your conversations. Your voice. Your AI.</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1422;--panel:#142238;--line:#2b4059;--text:#f3f7fc;--muted:#a7b6ca;--mint:#72d9cc;--blue:#8ab8ff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 70% 0,#1c3a53 0,transparent 48%),var(--bg);color:var(--text);font:16px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}.wrap{width:min(1100px,calc(100% - 40px));margin:auto}.nav{height:88px;display:flex;align-items:center;justify-content:space-between;gap:20px}.brand{display:flex;align-items:center;gap:13px;text-decoration:none}.mark{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#168d83,#72d9cc);color:#071c25;font-size:23px;font-weight:950}.brand strong{display:block;letter-spacing:.14em;font-size:15px}.brand small{display:block;color:var(--muted);font-size:11px}.navlinks{display:flex;gap:12px;align-items:center}.navlinks a,.cta{padding:10px 16px;border:1px solid var(--line);border-radius:11px;text-decoration:none;font-weight:700;font-size:13px}.navlinks .primary,.cta.primary{background:var(--mint);color:#08232b;border-color:var(--mint)}
+.hero{padding:clamp(65px,11vw,130px) 0 80px;max-width:820px}.eyebrow{color:var(--mint);font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}.hero h1{font-size:clamp(42px,7vw,76px);line-height:1.06;letter-spacing:-.045em;margin:18px 0}.hero h1 span{color:var(--mint)}.hero p{max-width:650px;color:var(--muted);font-size:clamp(16px,2vw,19px);margin:0 0 30px}.actions{display:flex;gap:12px;flex-wrap:wrap}.cta{padding:13px 20px;font-size:14px}.status{display:inline-flex;align-items:center;gap:9px;margin-top:48px;padding:9px 13px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:#e6bd68}.dot.online{background:#65d6a1}.dot.offline{background:#ff8585}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:20px 0 85px}.feature{padding:22px;border:1px solid var(--line);border-radius:18px;background:#111e30aa}.feature b{display:block;margin-bottom:7px}.feature p{color:var(--muted);font-size:13px;margin:0}.footer{border-top:1px solid var(--line);padding:22px 0 30px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:12px}.footer strong{color:#e1eaf5}
+@media(max-width:680px){.nav{height:76px}.features{grid-template-columns:1fr}.hero{padding-top:65px}.navlinks a{padding:9px 11px}.brand small{display:none}}
+</style>
+</head>
+<body>
+<header class="wrap nav">
+<a class="brand" href="/"><span class="mark" aria-hidden="true">C</span><span><strong>CONVOMITRA</strong><small>Your conversations. Your voice. Your AI.</small></span></a>
+<nav class="navlinks" aria-label="Account"><a href="/login">Sign in</a><a class="primary" href="/signup">Create account</a></nav>
+</header>
+<main class="wrap">
+<section class="hero">
+<div class="eyebrow">A more thoughtful way to communicate</div>
+<h1>Your conversations.<br><span>Your voice. Your AI.</span></h1>
+<p>CONVOMITRA is a self-hosted AI assistant designed to help manage WhatsApp communication with context, personal style and clear boundaries. You stay in control of who it learns from and when automation is allowed.</p>
+<div class="actions"><a class="cta primary" href="/signup">Get started</a><a class="cta" href="/login">Sign in to your account</a></div>
+<div class="status" aria-live="polite"><span class="dot" id="dot"></span><span id="statusText">Checking service status…</span></div>
+</section>
+<section class="features" aria-label="Core principles">
+<article class="feature"><b>Built around your voice</b><p>Uses reviewed communication preferences and conversation context to shape suggested replies.</p></article>
+<article class="feature"><b>You stay in control</b><p>Contact approval, automation mode and schedule remain separate safeguards.</p></article>
+<article class="feature"><b>Self-hosted by design</b><p>Your WhatsApp connector and private conversation data stay on your own machine.</p></article>
+</section>
+</main>
+<footer class="wrap footer"><span>CONVOMITRA · Private, self-hosted assistant</span><strong>Developed by Subir Sutradhar</strong></footer>
+<script>
+const dot=document.getElementById("dot"),statusText=document.getElementById("statusText");
+async function refreshStatus(){try{const r=await fetch("/public-status",{cache:"no-store"});if(!r.ok)throw new Error();const s=await r.json();dot.className="dot "+(s.status==="online"?"online":"offline");statusText.textContent=s.status==="online"?"Application server is online":"Application server is unavailable";}catch(_){dot.className="dot offline";statusText.textContent="Application status could not be checked";}}
+refreshStatus();setInterval(refreshStatus,30000);
+</script>
+</body>
+</html>
