@@ -18,8 +18,8 @@ def test_style_evidence_uses_only_owner_messages_from_supplied_contact_history()
     history = (
         message("1", "friend-1", "ki korchis?", False),
         message("2", "owner", "arey kichu na re 😄", True),
-        message("3", "friend-1", "office a niki?", False),
-        message("4", "owner", "na re, ekhono ber hoi ni", True),
+        message("3", "owner", "na re, ekhono ber hoi ni", True),
+        message("4", "friend-1", "office a niki?", False),
     )
 
     evidence = build_contact_style_evidence(history)
