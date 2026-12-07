@@ -1,10 +1,10 @@
 from pathlib import Path
 
-import pytest
-
 from convomitra.core.contacts import ApprovedContactStore
 from convomitra.core.conversation_history import ConversationHistoryStore
 from convomitra.import_whatsapp import import_preview, parse_whatsapp_export
+
+import pytest
 
 
 EXPORT = """03/12/26, 1:42 am - 🥰 Rinki: Buji palu
