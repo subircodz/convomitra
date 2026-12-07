@@ -89,6 +89,7 @@ def test_login_attempts_are_throttled(
 def test_admin_role_is_selected_from_environment(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _configured(monkeypatch)
     monkeypatch.delenv("CONVOMITRA_ADMIN_EMAIL", raising=False)
     store = AuthStore(tmp_path / "auth.sqlite3")
     sent: dict[str, str] = {}
