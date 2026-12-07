@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<meta name="description" content="CONVOMITRA service status and dashboard access.">
+<title>CONVOMITRA | Service Status</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#26364e;--muted:#9aabc2;--text:#f4f7fb;--cyan:#74d5d0;--green:#65d6a1;--amber:#f4c56a}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#1b3450 0,transparent 55%),var(--bg);color:var(--text);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px}
+main{width:min(100%,620px)}.brand{display:flex;align-items:center;gap:14px;margin-bottom:34px}.mark{width:48px;height:48px;border:1px solid #3b5c70;border-radius:15px;display:grid;place-items:center;color:var(--cyan);font-weight:800;font-size:22px;background:#14283b}.name{font-size:19px;font-weight:800;letter-spacing:.13em}.tag{font-size:12px;color:var(--muted);letter-spacing:.04em}.panel{background:linear-gradient(145deg,#17243a,#101a2b);border:1px solid var(--line);border-radius:24px;padding:clamp(24px,6vw,42px);box-shadow:0 24px 80px #0005}.eyebrow{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);font-weight:700}.status{display:flex;align-items:center;gap:10px;margin:24px 0 8px;font-size:22px;font-weight:750}.dot{width:10px;height:10px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 5px #f4c56a20}.dot.online{background:var(--green);box-shadow:0 0 0 5px #65d6a120}.dot.offline{background:#ff8b8b;box-shadow:0 0 0 5px #ff8b8b20}p{color:#c0ccdc;margin:10px 0}.detail{font-size:13px;color:var(--muted);margin-top:18px}.action{display:inline-flex;margin-top:25px;padding:12px 19px;border-radius:12px;background:var(--cyan);color:#09202a;text-decoration:none;font-weight:800}.action[hidden]{display:none}.footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:22px 4px 0;color:var(--muted);font-size:12px}.footer strong{color:#d9e4f2;font-weight:650}@media(max-width:480px){.status{font-size:19px}.footer{display:grid}}
+</style>
+</head>
+<body>
+<main>
+<header class="brand"><div class="mark" aria-hidden="true">C</div><div><div class="name">CONVOMITRA</div><div class="tag">Your conversations. Your voice. Your AI.</div></div></header>
+<section class="panel" aria-live="polite">
+<div class="eyebrow">Service availability</div>
+<div class="status"><span class="dot" id="dot"></span><span id="headline">Checking server status…</span></div>
+<p id="message">Please wait while we check whether the CONVOMITRA server is available.</p>
+<div class="detail" id="checked">Status has not been checked yet.</div>
+<a class="action" id="dashboard" href="#" hidden>Open secure dashboard</a>
+</section>
+<footer class="footer"><span>CONVOMITRA · Private, self-hosted assistant</span><strong>Developed by Subir Sutradhar</strong></footer>
+</main>
+<script>
+const STATUS_API = "/api/status";
+const dot=document.getElementById("dot"),headline=document.getElementById("headline"),message=document.getElementById("message"),checked=document.getElementById("checked"),dashboard=document.getElementById("dashboard");
+async function refresh(){
+ try{
+  const response=await fetch(STATUS_API,{cache:"no-store"});
+  if(!response.ok)throw new Error("Status service unavailable");
+  const data=await response.json();
+  if(data.status==="online"){
+   dot.className="dot online";headline.textContent="CONVOMITRA is online";message.textContent="The server is responding. You can continue to the secure dashboard.";dashboard.href=data.dashboardUrl||"#";dashboard.hidden=!data.dashboardUrl;
+  }else if(data.status==="offline"){
+   dot.className="dot offline";headline.textContent="CONVOMITRA is temporarily unavailable";message.textContent="The server may be switched off. Please contact Subir to turn on the server and restore access.";dashboard.hidden=true;
+  }else{
+   dot.className="dot";headline.textContent="Server status is not yet known";message.textContent="The availability monitor has not received a recent check. Please try again shortly.";dashboard.hidden=true;
+  }
+  checked.textContent=data.lastChecked?"Last checked: "+new Date(data.lastChecked).toLocaleString():"Waiting for first check";
+ }catch(_){
+  dot.className="dot";headline.textContent="Status check unavailable";message.textContent="We could not reach the status monitor. Please try again shortly.";dashboard.hidden=true;checked.textContent="The status monitor did not respond.";
+ }
+}
+refresh();setInterval(refresh,30000);
+</script>
+</body>
+</html>

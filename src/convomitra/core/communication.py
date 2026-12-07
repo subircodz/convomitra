@@ -15,6 +15,7 @@ class Relationship(StrEnum):
     COLLEAGUE = "colleague"
     FRIEND = "friend"
     CLOSE_FRIEND = "close_friend"
+    PARTNER = "partner"
     FAMILY = "family"
     OTHER = "other"
 
@@ -34,6 +35,7 @@ class LanguagePreference(StrEnum):
     ROMANISED_BENGALI = "romanised_bengali"
     ASSAMESE = "assamese"
     ROMANISED_ASSAMESE = "romanised_assamese"
+    MY_STYLE = "my_style"
 
 
 class AutonomyMode(StrEnum):
@@ -98,6 +100,9 @@ class ContactCommunicationProfile:
             ),
             Relationship.CLOSE_FRIEND: (
                 CommunicationTone.PLAYFUL, True, True, True
+            ),
+            Relationship.PARTNER: (
+                CommunicationTone.FRIENDLY, True, False, True
             ),
             Relationship.FAMILY: (
                 CommunicationTone.FRIENDLY, False, False, True

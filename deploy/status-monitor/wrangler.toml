@@ -1,0 +1,15 @@
+name = "convomitra-status-monitor"
+main = "worker.js"
+compatibility_date = "2026-12-06"
+
+[vars]
+# Set these in the Cloudflare dashboard after the Tailscale Funnel URL is known.
+# ORIGIN_HEALTH_URL = "https://YOUR-DEVICE.YOUR-TAILNET.ts.net/public-status"
+# DASHBOARD_URL = "https://YOUR-DEVICE.YOUR-TAILNET.ts.net/"
+
+[[kv_namespaces]]
+binding = "STATUS_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[triggers]
+crons = ["*/1 * * * *"]

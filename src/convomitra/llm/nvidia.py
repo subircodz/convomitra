@@ -7,7 +7,7 @@ import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
+DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
 DEFAULT_NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 
 
@@ -73,8 +73,9 @@ class NvidiaNemotronTextGenerator:
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
             "stream": False,
-            "response_format": {"type": "json_object"},
-            "chat_template_kwargs": {"enable_thinking": self.enable_thinking},
+            # Hosted Nemotron Ultra does not advertise structured-output support.
+            # Ask for JSON in the prompt and validate it in ConversationEngine.
+            "reasoning_effort": "high" if self.enable_thinking else "none",
         }
         request = Request(
             self.endpoint,

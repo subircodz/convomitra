@@ -12,7 +12,12 @@ license = { text = "UNLICENSED" }
 authors = [
     { name = "CONVOMITRA contributors" }
 ]
-dependencies = []
+dependencies = [
+    "python-dotenv>=1.0",
+]
+
+[project.scripts]
+convomitra-dashboard = "convomitra.dashboard:main"
 
 [project.optional-dependencies]
 dev = [
@@ -22,6 +27,9 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+convomitra = ["dashboard.html", "auth.html", "landing.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

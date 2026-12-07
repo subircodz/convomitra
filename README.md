@@ -1,356 +1,438 @@
+# CONVOMITRA
+
 <p align="center">
-  <img src="assets/brand/convomitra-mark.svg" alt="CONVOMITRA original brand mark" width="112">
+  <img src="assets/brand/convomitra-mark.svg" alt="CONVOMITRA logo" width="112">
 </p>
 
 <h1 align="center">CONVOMITRA</h1>
 
 <p align="center"><strong>Your conversations. Your voice. Your AI.</strong></p>
 
-CONVOMITRA is a planned self-hosted AI-powered personal communication assistant for WhatsApp. It is being designed to help a person manage selected conversations with configurable rules, contact controls, language-aware responses, and clear safeguards.
+**CONVOMITRA is an experimental, self-hosted AI communication assistant for selected WhatsApp conversations.** It combines a Python conversation engine and local dashboard with a Node.js WhatsApp linked-device connector.
 
-> **Project status:** Early development. Provider-independent policy, state, safety, and delivery-recovery components are being implemented and tested. The WhatsApp adapter and dashboard are not production-ready. A provider-independent conversation engine, SQLite history store, optional Ollama adapter, and isolated local conversation simulator are implemented, but no live WhatsApp history source or automatic sending is connected. Feature descriptions below distinguish implemented core components from planned end-to-end capabilities.
+It is designed to prepare context-aware replies using available conversation history and owner-reviewed communication profiles. Message generation and message delivery are separate operations, with explicit checks around contact selection, profile approval, operating mode, schedule, and outbound authorization.
 
-## What is CONVOMITRA?
+> **Project status:** Early development and device-level experimentation. The local dashboard, QR-linked connector, history import, contact review, profile synchronization, and live AI draft pipeline are implemented on the `feature/history-learning-dashboard` branch. The integration uses an unofficial WhatsApp Web-compatible client. It is not production-ready, officially supported by Meta, ban-safe, or risk-free.
 
-CONVOMITRA is a personal WhatsApp communication agent intended to work within user-defined boundaries. It combines configurable message monitoring with an AI-assisted response engine.
+## At a glance
 
-The project has two main goals:
+- **Language/runtime:** Python 3.11+, Node.js 20+
+- **Storage:** SQLite
+- **Dashboard:** Local web interface at `http://127.0.0.1:8780`
+- **Connector API:** Local API at `http://127.0.0.1:8765`
+- **AI providers:** NVIDIA Nemotron or local Ollama
+- **Messaging:** Experimental WhatsApp linked-device integration
+- **Repository:** [github.com/subircodz/convomitra](https://github.com/subircodz/convomitra)
 
-1. **Configured group monitoring:** Check only the WhatsApp groups selected by the owner, during configured days and time windows, for messages that meet explicit matching rules.
-2. **Approved-contact conversations:** Assist with incoming private conversations from contacts approved by the owner, using relevant conversation context and a language style suited to the exchange.
+## Features
 
-CONVOMITRA is not intended to be a bulk messaging tool, lead-generation bot, unsolicited outreach system, or mass group-monitoring service.
+### WhatsApp connector
 
-## Planned capabilities
+- QR pairing through WhatsApp Linked Devices.
+- Persistent linked-device credentials.
+- Local storage of synced contacts, chats, and message events.
+- Best-effort WhatsApp history synchronization.
+- Explicit selection and revocation of private-contact candidates.
+- Authenticated local API for connector data and operations.
+- Metadata capture and local download of supported incoming media from selected private contacts.
 
-### 1. Configurable group message rules
+WhatsApp controls which history is made available. Requesting history synchronization does not guarantee that every historical message will arrive. Historical media is not automatically backfilled.
 
-- Monitor only groups explicitly selected by the owner.
-- Configure the required keywords or phrases without changing application code.
-- Require every configured keyword or phrase to appear in the same message.
-- Match without case sensitivity, using whole-word or whole-phrase boundaries.
-- Start with Demo AND Python as the default rule.
-- Allow the owner to change the rule, for example to Tomorrow AND Gen AI.
-- Configure active days of the week.
-- Configure a start time and end time.
-- Use Asia/Kolkata as the initial default timezone.
-- Enable or disable the monitoring schedule.
-- Send a relevant private reply to the original sender when the configured rule matches.
-- Prevent duplicate processing of the same message.
-- Track outbound delivery states so timeouts and interrupted sends are not blindly retried.
-- Reuse a stable provider idempotency key when the selected provider explicitly supports it.
+### Local dashboard
 
-The initial proposed schedule is daily from 2:30 AM to 7:30 AM IST. The schedule is intended to be configurable rather than hard-coded.
+- Connector connection and pairing status.
+- Synced-contact visibility and candidate selection.
+- History import for selected private contacts.
+- Contact-isolated writing-style observations based on owner-authored messages.
+- Owner review of relationship, tone, and language settings.
+- Operating-mode and schedule controls.
 
-A group match is not permission to send unrelated promotions. Automated replies must remain relevant to the message that triggered them.
+The dashboard and connector API bind to loopback (`127.0.0.1`). Do not expose either service to the internet or a public network.
 
-### 2. Premium owner dashboard
+### Context-aware reply drafting
 
-The planned dashboard will have an original, modern visual identity designed around the clarity and familiarity of a conversational messaging app, without copying WhatsApp branding or its exact interface.
+For an eligible incoming private message, the Python pipeline:
 
-Design direction:
-- Original CONVOMITRA logo and visual language.
-- Deep ink and warm neutral surfaces with a distinctive green/teal accent.
-- Clear conversation-inspired navigation and message activity views.
-- Focused controls for group selection, keyword rules, schedules, approved contacts, cooldowns, and emergency stop.
-- Responsive layout for desktop and mobile.
-- Accessible contrast, readable typography, and restrained motion.
-- No WhatsApp logo, copied iconography, or misleading implication of Meta affiliation.
+1. Checks whether the sender is a selected private-contact candidate.
+2. Checks whether the contact has an approved owner-reviewed profile.
+3. Synchronizes available history for that selected contact.
+4. Applies the reviewed relationship, tone, and language settings.
+5. Builds the conversation context and calls the configured model provider.
+6. Applies the reply and delivery safeguards.
 
-The dashboard is a design requirement, not an implemented feature yet.
+Incoming bursts are briefly coalesced per contact and processed sequentially. The history snapshot is bounded by the triggering message timestamp, preventing later messages from leaking into an earlier reply's context.
 
-### 3. Personal contact assistant
+Style learning is prompt-time context retrieval. It is **not** automatic model fine-tuning. The system uses owner-authored messages as style examples; unconfirmed AI drafts must not be treated as examples of the owner's actual writing.
 
-- Respond only to incoming private messages from contacts approved by the owner.
-- Use conversation history where available and appropriate.
-- Support English, Hinglish, Romanised Bengali, Assamese script, and Romanised Assamese as contact language preferences.
-- Maintain a separate communication profile for each approved contact, including relationship, tone, humour, teasing, reactions, language, and autonomy.
-- Read a bounded, chronological conversation history before preparing a response.
-- Use respectful defaults for elders, professional defaults for managers, and playful defaults only for close friends when configured.
-- Fall back to conservative, respectful behavior when a contact has no profile.
-- Maintain context across a natural back-and-forth exchange.
-- Ignore unknown contacts and messages identified as spam or unsolicited promotions.
-- Avoid initiating conversations or sending follow-up messages when the other person has stopped replying.
-- Avoid inventing the owner's activities, opinions, feelings, availability, or commitments.
+### Contact-specific communication profiles
 
-### 4. Owner controls and accountability
+The system can observe language and script patterns, Romanised language and code-switching, message length, punctuation, emoji frequency, and writing-style signals.
 
-Planned controls include:
+These observations are not relationship facts. The owner must review and confirm relationship information. A saved relationship label is a starting point, not permanent proof of a relationship.
 
-- Contact and group allowlists.
-- Configurable schedules and matching rules.
-- Duplicate-message protection.
-- Reply cooldowns and rate limits.
-- Activity logs for received, ignored, matched, and replied-to messages.
-- A global emergency stop.
-- Persistent outbound delivery records with prepared, sending, sent, failed, and unknown states.
-- Conservative recovery: an ambiguous timeout is not automatically retried unless provider-side idempotency is explicitly supported.
-- Conservative handling when sender type or message intent cannot be identified reliably.
+### Guarded outbound delivery
 
-## WhatsApp integration and platform limitations
+Generating a reply and sending it are separate operations.
 
-WhatsApp integration is a key technical constraint for this project.
+Automatic delivery requires all relevant gates to pass:
 
-The official WhatsApp Business Platform does not provide unrestricted access to arbitrary existing WhatsApp group conversations. Its Groups API has eligibility and group-creation restrictions, and it is not a general-purpose way to monitor groups that already exist in a user's WhatsApp account.
+- The connector's global `CONVOMITRA_ENABLE_OUTBOUND_DISPATCH` switch is explicitly enabled.
+- The sender is a selected private-contact candidate.
+- The contact's communication profile is reviewed and approved.
+- Automatic replies are enabled for that individual contact.
+- The connector is in Automatic mode.
+- The configured active reply window is open.
+- The WhatsApp session is connected and the final connector checks pass.
 
-The WhatsApp Business App and the official Cloud API also have different capabilities. Coexistence eligibility and supported features depend on the account setup and provider. Group-message access must not be assumed to be available through Coexistence.
+**Outbound dispatch is disabled by default.** Selecting Automatic in the dashboard does not override the global environment switch. Group and broadcast sending is blocked. Manual mode acts as a global stop.
 
-Unofficial WhatsApp Web or linked-device automation may introduce account, privacy, reliability, and terms-of-service risks. No integration can honestly be described as ban-proof or risk-free. CONVOMITRA will document integration limitations and will not implement techniques intended to evade platform anti-abuse systems.
+Do not enable automatic delivery until you understand the recipient restrictions, schedule, privacy implications, and risks of unofficial WhatsApp automation. Test with a secondary account first.
 
-**The WhatsApp connector has not yet been finalized.** Do not assume that group monitoring or automated replies are currently working.
+## How it works
 
-## Dashboard design
-
-The dashboard will have a premium, modern, conversation-inspired experience with an original CONVOMITRA identity. It will not use the WhatsApp logo or copy its exact interface. The first brand mark and detailed visual direction are available in the repository:
-
-- [Dashboard design direction](docs/DASHBOARD_DESIGN.md)
-- [Original CONVOMITRA brand mark](assets/brand/convomitra-mark.svg)
-
-## Proposed technical architecture
-
-The initial architecture is planned around separate components so that messaging integration can be changed without rewriting the conversation logic.
-
-| Component | Proposed responsibility |
-| --- | --- |
-| Python | Core application logic |
-| FastAPI | Local API and webhook endpoints |
-| SQLite | Initial local storage for settings, contacts, message state, and audit records |
-| Ollama | Optional local language model runtime |
-| APScheduler | Configurable day and time scheduling |
-| Web dashboard | Configuration, activity visibility, and emergency controls |
-| Connector layer | Isolate WhatsApp integration from application rules |
-
-These are proposed technologies. The final choices may change after integration feasibility and resource requirements are tested.
-
-## Privacy and safety principles
-
-CONVOMITRA is intended to be owner-controlled and conservative by default.
-
-- Process only configured groups and approved contacts.
-- Keep credentials and access tokens out of source control.
-- Store only the data needed for configured functionality.
-- Do not send unsolicited messages or bulk promotions.
-- Do not fabricate personal information or commitments.
-- Provide an emergency stop and an auditable activity history.
-- Document platform restrictions and integration risks.
-- Treat uncertain sender classification or message intent conservatively.
-
-Before using the software with real conversations, the owner should review applicable WhatsApp terms, privacy obligations, local laws, and the permissions of everyone whose messages may be processed.
-
-## Development status
-
-This project is in active core development. Deterministic policy, persistence, outbound authorization, and delivery-state components are being built and tested independently of any WhatsApp provider.
-
-| Area | Status |
-| --- | --- |
-| Project scope and requirements | Defined at a high level |
-| WhatsApp integration | Under investigation |
-| Group monitoring end to end | Planned; deterministic matching and schedule primitives implemented |
-| Configurable schedule | Schedule evaluation implemented; persistent owner configuration and provider integration remain outstanding |
-| Candidate contact allowlist | Implemented in the provider-independent core and exposed in the simulator CLI; only explicitly added candidates are eligible |
-| Conversation drafting and contact-style evidence | Implemented with SQLite history, relationship-aware prompts, bounded owner-authored examples from the same contact, Ollama adapter, and experimental NVIDIA Nemotron adapter; not connected to WhatsApp |
-| Contact communication profiles and bounded context models | Implemented and tested; history persistence and model prompt integration now implemented |
-| Language generation and automatic language detection | Ollama and NVIDIA adapters plus simulator implemented; language quality, automatic detection, and code-switching validation pending. Repeatable synthetic evaluation protocol documented |
-| Dashboard | Design direction documented, implementation not started |
-| Audit logging and emergency stop | Implemented in the provider-independent core and tested |
-| Outbound delivery state and conservative retry controls | Implemented in the provider-independent core and tested; not yet connected to a provider |
-| Automated tests | Established; current CI checks run tests and Ruff |
-
-Features will be marked complete only after implementation and testing. A planned feature should not be treated as available functionality. The current delivery state machine does not send messages and does not prove exactly-once delivery. Actual reconciliation and provider idempotency require a supported provider adapter.
-
-## Try the conversation engine locally
-
-You can test the real conversation engine without another person messaging you and without connecting WhatsApp.
-
-1. Install the project and development tools from the repository root:
-
-   ```bash
-   python -m pip install -e ".[dev]"
-   ```
-
-2. Make sure Ollama is running and the model is available:
-
-   ```bash
-   ollama list
-   ```
-
-   The default model is `phi3:mini`. If it is not installed, run `ollama pull phi3:mini`.
-
-3. Add the contacts you want to test as candidates. Use stable provider contact IDs; repeat the flag for multiple contacts:
-
-   ```bash
-   python -m convomitra.simulator --add-candidate friend-1 --add-candidate friend-2
-   python -m convomitra.simulator --list-candidates
-   ```
-
-4. Import a WhatsApp text export for one candidate using the explicit author mapping below, or start with a fresh conversation:
-
-   ```bash
-   python -m convomitra.simulator --contact-id friend-1
-   ```
-
-   No manual relationship or tone profile is required. The model receives the relevant same-contact history and safe owner-authored style examples. Type `/exit` to stop.
-
-Historical WhatsApp text exports can be imported for one candidate contact after you explicitly map the two author labels. Preview first, then repeat without `--dry-run` to confirm the import:
-
-   ```bash
-   python -m convomitra.import_whatsapp --file "/path/to/WhatsApp Chat.txt" --database ~/.local/share/convomitra/simulator.sqlite3 --contact-id friend-1 --owner-name "Your export name" --contact-name "Friend's export name" --dry-run
-   ```
-
-   Remove `--dry-run` to see the same counts and confirm before writing messages to the local database. The importer skips unknown author labels and never guesses which side is yours. The default date format is day/month/year; use `--date-format` if your export uses another order. Imported text remains local until a hosted model is used; sending prompts to NVIDIA means the relevant conversation context is processed by NVIDIA.
-
-The simulator uses a persistent SQLite database at `~/.local/share/convomitra/simulator.sqlite3` by default. You can add candidate contact IDs, list them, and revoke them without creating manual communication profiles. For example:
-
-   ```bash
-   python -m convomitra.simulator --add-candidate friend-1 --add-candidate friend-2
-   python -m convomitra.simulator --list-candidates
-   python -m convomitra.simulator --contact-id friend-1
-   ```
-
-   Use `--database PATH` to choose another local database. The selected contact must already be on the candidate list. The simulator retains that contact's history across runs. It does not automatically add generated drafts to history: after a reply, you must confirm that you actually sent it before the simulator records it as an owner-authored message. Unconfirmed drafts are never treated as facts or style examples. Before each generation, the engine supplies a bounded set of safe owner-authored examples from that exact contact as style evidence; incoming messages are context only. **It never connects to WhatsApp and has no message-send capability.**
-
-You can select another Ollama model with `--model MODEL_NAME`, change the local endpoint with `--base-url URL`, or adjust the request timeout with `--timeout SECONDS`.
-
-For troubleshooting, add `--debug-llm`. When the engine rejects a model completion, the simulator prints the raw completion so you can inspect malformed JSON or missing fields. This option can display private conversation text; use it only in a private local session. It does not print the full prompt.
-
-You can also select the hosted NVIDIA provider:
-
-```bash
-export NVIDIA_API_KEY="$(python -c 'import json,pathlib; print(json.loads((pathlib.Path.home()/".local/share/opencode/auth.json").read_text())["nvidia"]["key"])')"
-python -m convomitra.simulator --provider nvidia
+```text
+Incoming private WhatsApp message
+              |
+              v
+     WhatsApp connector receives it
+              |
+              v
+       Is contact selected?
+              |
+        yes   |   no -> Ignore
+              v
+    Is profile owner-approved?
+              |
+        yes   |   no -> Skip
+              v
+   Sync available conversation history
+              |
+              v
+ Apply contact profile and style context
+              |
+              v
+        Generate a reply draft
+              |
+              v
+      Apply deterministic checks
+              |
+              v
+       Draft is ready for review
+              |
+              v
+     Separate delivery authorization
+              |
+       all gates pass?
+          /       \
+        no         yes
+        |           |
+        v           v
+   Keep draft   Send to the
+                approved recipient
 ```
 
-The example above reads the existing OpenCode NVIDIA credential into the current shell environment without printing it. It assumes the OpenCode credential file exists at the standard Linux path. Alternatively, set `NVIDIA_API_KEY` through your own secret manager. Never paste the key into source code, chat, or Git. NVIDIA receives the bounded conversation history and style examples supplied to the simulator, which may include imported personal chat text.
+Actual delivery depends on configuration and device-level testing. A generated draft does not by itself authorize a message to be sent.
 
-The NVIDIA adapter uses the OpenAI-compatible chat-completions endpoint, requests JSON mode, and disables Nemotron thinking for short structured conversation decisions. Empty final content and token-truncated responses are rejected. Ollama remains the default local provider and fallback.
+## AI model providers
 
-See [Model Evaluation](docs/MODEL_EVALUATION.md) for the fixed synthetic test set and scoring rubric. This validates the provider adapter and enables repeatable model comparison; it does not validate WhatsApp integration, actual delivery, or the quality of every supported language.
+| Provider | Use |
+| --- | --- |
+| NVIDIA Nemotron | Hosted model provider; default for the live dashboard |
+| Ollama | Optional local model runtime |
 
-## Getting started
+The dashboard defaults to NVIDIA Nemotron and requires an `NVIDIA_API_KEY` when NVIDIA is selected. To use Ollama, set `CONVOMITRA_LLM_PROVIDER=ollama`. The local simulator defaults to `phi3:mini`.
 
-There is no production-ready WhatsApp installation or run procedure yet. The local simulator above is a development test tool, not a WhatsApp client.
-
-For now, follow the repository for development updates and implementation notes.
-
-## Frequently asked questions
-
-### What is CONVOMITRA?
-
-CONVOMITRA is a planned self-hosted AI-powered personal WhatsApp communication assistant. It is designed to apply owner-defined rules to selected group messages and assist with incoming conversations from approved contacts.
-
-### Can CONVOMITRA monitor any WhatsApp group?
-
-That is not currently established. The official WhatsApp Groups API has restrictions and does not provide general access to arbitrary existing groups. The supported integration must be determined before this feature can be promised.
-
-### Can I configure the group keywords?
-
-Yes. The default rule is Demo AND Python, but the owner can change it to phrases such as Tomorrow AND Gen AI. Every configured entry must appear in the same message. Matching is case-insensitive and does not match partial words. The configuration feature is being implemented.
-
-### Can I choose which groups CONVOMITRA monitors?
-
-The intended design is to monitor only groups explicitly configured by the owner. This feature is planned and is not yet implemented.
-
-### Can I set specific days and hours?
-
-Yes, configurable days, start time, end time, timezone, and an enable or disable control are part of the design. The scheduling feature is planned and is not yet implemented.
-
-### Does CONVOMITRA reply to every WhatsApp message?
-
-No. The intended design limits private replies to approved contacts and group replies to explicit matching rules. Unknown contacts, spam, unsolicited promotions, and messages outside configured rules should be ignored.
-
-### What happens if a message send times out?
-
-An ambiguous send result is recorded as unknown. CONVOMITRA does not blindly retry it because the provider may already have accepted the message. A retry is permitted only after confirmed non-delivery or when the provider explicitly supports idempotency and the same idempotency key is reused. Provider-specific reconciliation is not implemented yet.
-
-### Does CONVOMITRA send follow-up messages automatically?
-
-No. The intended personal assistant responds to incoming messages. It is not designed to initiate conversations or keep messaging someone after they stop replying.
-
-### Which languages will CONVOMITRA support?
-
-The planned language preferences are English, Hinglish, Romanised Bengali, Assamese script, and Romanised Assamese, with an Auto option. The current contact-profile model can store these preferences, but language detection, code-switching, and model-generated replies are not implemented yet.
-
-### Is CONVOMITRA safe from WhatsApp bans?
-
-No third-party automation approach can guarantee that an account will never be restricted or banned. Integration method, platform rules, message behavior, and account eligibility all matter. The project will document known risks rather than promise ban-free automation.
-
-### Does CONVOMITRA use a cloud AI service?
-
-The project includes an optional Ollama adapter and a local simulator that defaults to phi3:mini. The simulator can exercise the conversation engine without WhatsApp, but generated language quality still needs validation against the running local model.
-
-## Dashboard design direction
-
-The dashboard will use a new CONVOMITRA identity rather than copying WhatsApp. It will take inspiration from the ease of use of modern messaging products while using original components, a distinct color palette, custom logo artwork, and its own navigation system. The intended experience is premium, responsive, uncluttered, and practical on both a phone and a desktop.
-
-Dashboard design is part of the product requirements. It is not yet a working UI.
-
-## Project goals
-
-CONVOMITRA aims to make personal communication assistance configurable, understandable, privacy-conscious, and controlled by the account owner. The priority is reliable behavior and clear boundaries, not sending the highest possible number of messages.
-
-## Search and discovery
-
-Topics related to this project include:
-
-- CONVOMITRA personal WhatsApp assistant
-- Self-hosted WhatsApp AI assistant
-- AI-powered personal communication agent
-- WhatsApp message automation with configurable rules
-- WhatsApp group message monitoring limitations
-- Local AI assistant with Ollama
-- Python FastAPI WhatsApp integration
-- Contact-based conversational assistant
-- Multilingual AI messaging assistant
+When a hosted model is selected, relevant conversation history and owner-authored style examples are sent to that provider. Review its data-handling terms before using real private conversations. Local inference with Ollama does not remove the need to protect WhatsApp data, local databases, or linked-device credentials.
 
 ---
 
-**Repository:** https://github.com/subircodz/convomitra
+## Getting started
 
-**Project name:** CONVOMITRA  
-**Project category:** Personal AI communication assistant  
-**Primary focus:** Configurable WhatsApp communication assistance  
-**Development stage:** Early development
+These instructions describe a fresh setup on Linux (including Ubuntu, Debian, and Parrot OS). The connector and dashboard run in **two separate terminals**.
 
+### 1. Install the prerequisites
 
-### Deterministic draft safety and autonomous deflections
+You need:
 
-Generated replies pass through a provider-independent deterministic check. Unknown activity, location, availability, and meeting questions are not automatically escalated just because the owner-specific answer is unknown. The model is instructed to keep the conversation moving with a natural, noncommittal deflection. The check rejects selected unsupported first-person state/location claims, obvious meeting commitments without owner authorisation, and exact repetitions of contact-authored messages.
+- Git
+- Python 3.11 or newer
+- Node.js 20 or newer
+- npm
+- An NVIDIA API key, or a working local Ollama installation
+- A WhatsApp account with access to Linked Devices
 
-This enables autonomous handling of routine uncertainty without inventing facts or accepting commitments. The lexical checks cover only selected phrasings and are not a multilingual semantic guarantee. Paraphrased hallucinations may still pass. No WhatsApp dispatch is implemented yet.
+Check the installed versions:
 
+```bash
+git --version
+python3 --version
+node --version
+npm --version
+```
 
-## Communication style learning
+If a command is missing or your version is too old, install or upgrade that prerequisite before continuing.
 
-The approved direction is to give Nemotron a grounded, continuously improving picture of the owner's communication style through four connected capabilities:
+### 2. Clone the project
 
-1. **Global owner style:** A general profile of the owner's message length, vocabulary, spelling/transliteration, language mixing, punctuation, emoji habits, and recurring conversational patterns.
-2. **Contact-specific style:** A separate profile for how the owner communicates with each approved contact, including formality, warmth, language, humour, teasing, and nicknames.
-3. **Continuous adaptation:** Profiles update from reliably attributed, actually sent owner messages. Unconfirmed AI drafts are never treated as the owner's writing.
-4. **Nemotron context:** Before drafting, Nemotron receives the global profile, the relevant contact profile, that contact's bounded conversation history, and a small set of relevant owner-authored examples.
+Clone the development branch that contains the current dashboard and live reply pipeline:
 
-This is profile learning and retrieval, not automatic model fine-tuning. Incoming contact messages provide context but are not examples of the owner's writing. Contact data and examples must never leak across conversations. Learning is separate from contact approval and message-send authorization.
+```bash
+git clone --branch feature/history-learning-dashboard --single-branch https://github.com/subircodz/convomitra.git
+cd convomitra
+```
 
-Historical chat import and live WhatsApp ingestion are separate capabilities. An explicit chat export can be imported only after the owner confirms the conversation and author mapping. A live provider can contribute only the events it actually exposes; arbitrary historical WhatsApp access must not be assumed. The learning system will include opt-in, per-contact pause/reset/delete controls, retention limits, sensitive-content exclusions, and attribution checks.
+All commands below assume your terminal is in the repository root unless a step says otherwise.
 
-See [Communication Style Learning](docs/STYLE_LEARNING.md) for the detailed design and evaluation criteria. **This learning pipeline is approved but not implemented yet.**
+### 3. Create the Python virtual environment
 
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+```
 
-### Simplified operating model: automatic, not 100 manual profiles
+The editable install makes the `convomitra` package available to the Python commands used below. Keep the virtual environment activated when running the dashboard.
 
-The owner does **not** manually create or maintain a profile for every contact. Contact-specific style is inferred automatically from the relevant conversation history when a candidate message arrives. A global style profile captures recurring owner-wide habits; per-contact observations are derived on demand or maintained automatically from reliably attributed owner-authored messages. Nemotron receives only the compact, relevant context for the current sender. The user should not have to curate 100 profiles. Contact identity and eligibility are resolved by the contact/permission layer; style inference is a separate step. See [the style-learning specification](docs/STYLE_LEARNING.md).
+### 4. Configure the AI provider
 
+Create your local environment file:
 
-## Experimental QR-linked WhatsApp connector
+```bash
+cp .env.example .env
+nano .env
+```
 
-An experimental Node.js sidecar now explores the QR-linked-device method used by Periskope. It requests available history sync, stores contacts/chats/messages locally, and exposes a local authenticated API for contact selection and conversation retrieval. The connector uses the published @periskope/baileys package.
+For NVIDIA, add your API key:
 
-This is an unofficial WhatsApp Web-compatible integration, not the official WhatsApp Business Platform. It is not ban-safe, and full history availability is not guaranteed. The connector is not yet wired into the Python conversation engine or dashboard, and autonomous sending is not enabled. See [WhatsApp Linked-Device Connector Investigation](docs/WHATSAPP_LINKED_DEVICE.md) and [the connector README](whatsapp-connector/README.md).
+```dotenv
+NVIDIA_API_KEY=your_nvidia_api_key
+CONVOMITRA_LLM_PROVIDER=nvidia
+```
 
-To try the isolated connector, use Node.js 20+, then run npm install, npm run typecheck and npm start from whatsapp-connector/. Scan the QR using WhatsApp > Linked Devices. Start with a secondary/test account.
+Keep the model setting from `.env.example` unless you intentionally want to use a different supported NVIDIA model.
 
+For local Ollama instead, configure:
 
-## Overnight personal conversations and media
+```dotenv
+CONVOMITRA_LLM_PROVIDER=ollama
+CONVOMITRA_OLLAMA_MODEL=phi3:mini
+```
 
-The intended personal-conversation mode is deliberately small: an owner may select a larger candidate list, while the connector enforces a hard maximum of five distinct contacts per local day during the configured overnight window. The initial connector defaults to 02:30–07:30 Asia/Kolkata; the limit can be lowered but not raised above five.
+Then make sure Ollama is running and the model is installed:
 
-Media and voice notes are a required part of conversation understanding. The experimental connector now captures metadata for image, video, audio, document and sticker messages and downloads new media from selected private contacts into local storage with a seven-day default retention period. This is only the transport/storage layer. An opt-in Python processor now supports image description/OCR, voice transcription through a separately deployed speech endpoint, MP4 frame/audio extraction and PDF text/scanned-page processing. Cloud media is disabled by default. The processor is not yet wired end-to-end to connector message events or automatic replies; see [Media and Voice Understanding](docs/MEDIA_UNDERSTANDING.md).
+```bash
+ollama pull phi3:mini
+ollama list
+```
+
+Do not put quotation marks around the values unless they are actually part of the value. Never commit `.env`, paste API keys into issues, or share terminal output containing secrets.
+
+### 5. Install the WhatsApp connector dependencies
+
+Open a terminal in the repository root, then run:
+
+```bash
+cd whatsapp-connector
+npm install
+npm run typecheck
+```
+
+If the type check reports errors, resolve them before starting the connector.
+
+### 6. Start and pair the WhatsApp connector
+
+In the same terminal, still inside `whatsapp-connector`, run:
+
+```bash
+npm start
+```
+
+A QR code should appear in the terminal. On your phone:
+
+1. Open WhatsApp.
+2. Open **Settings** (or the menu) and choose **Linked Devices**.
+3. Choose **Link a Device**.
+4. Scan the QR code shown in the terminal.
+5. Wait for the connector logs to confirm that the WhatsApp session is connected.
+
+Keep this terminal open while using the manual-start setup. The connector creates its local database, API token, media directory, and linked-device credentials under:
+
+```text
+whatsapp-connector/.data/
+```
+
+**Treat this directory as private.** Someone with access to the linked-device credentials may be able to access the WhatsApp account. Do not upload it, share it, or commit it.
+
+### 7. Start the Python dashboard
+
+Keep the connector running. Open a **second terminal** and change to the repository root. For example, if you cloned it into your home directory:
+
+```bash
+cd ~/convomitra
+source .venv/bin/activate
+python -m convomitra.dashboard
+```
+
+Open the dashboard in your browser:
+
+[http://127.0.0.1:8780](http://127.0.0.1:8780)
+
+The dashboard reads the connector's local API token from `whatsapp-connector/.data/api-token`. Start the connector before starting the dashboard.
+
+### 8. Verify the connector API
+
+The API requires a Bearer token. A plain request to `/health` without the token is expected to return `Unauthorized`; that response alone does not mean the connector is down.
+
+From the repository root, run:
+
+```bash
+TOKEN="$(cat whatsapp-connector/.data/api-token)"
+curl -sS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8765/health
+unset TOKEN
+```
+
+The connector should return its health information. Do not print, publish, or share the token itself.
+
+### 9. Review contacts before using reply drafting
+
+In the dashboard:
+
+1. Find the contact in the synced contacts list.
+2. Explicitly select the private contact as a candidate.
+3. Import the available history for that contact.
+4. Review the detected communication-style observations.
+5. Confirm the relationship, tone, and language settings yourself.
+6. Approve the reviewed profile before expecting live drafts for that contact.
+
+Selecting a candidate and approving a profile are separate steps. Neither step alone authorizes outbound delivery.
+
+### 10. Keep outbound delivery disabled while evaluating
+
+The global outbound switch is off unless `CONVOMITRA_ENABLE_OUTBOUND_DISPATCH=true` is explicitly configured in the connector process environment. The connector also requires the per-contact and dashboard authorization checks described above.
+
+For initial evaluation, leave outbound delivery disabled and verify that drafts and context are correct before considering any live sending. Do not enable it simply because the dashboard shows Automatic mode.
+
+---
+
+## Running it again later
+
+For the manual setup, start the connector first:
+
+```bash
+cd ~/convomitra/whatsapp-connector
+npm start
+```
+
+Then, in a second terminal, start the dashboard:
+
+```bash
+cd ~/convomitra
+source .venv/bin/activate
+python -m convomitra.dashboard
+```
+
+If you have separately configured a systemd user service to manage the connector, **do not also run `npm start` manually**. The service owns the connector process. Check it with:
+
+```bash
+systemctl --user status convomitra-whatsapp.service
+```
+
+View its logs with:
+
+```bash
+journalctl --user -u convomitra-whatsapp.service -f
+```
+
+The dashboard remains a separate Python process unless you have configured a separate service for it. Do not start a second connector on port `8765`; that causes an `EADDRINUSE` port conflict.
+
+## Configuration reference
+
+| Variable | Purpose | Default / behavior |
+| --- | --- | --- |
+| `NVIDIA_API_KEY` | NVIDIA authentication | Required when NVIDIA is selected |
+| `CONVOMITRA_LLM_PROVIDER` | Live model provider | `nvidia` |
+| `CONVOMITRA_NVIDIA_MODEL` | NVIDIA model identifier | Nemotron Ultra default |
+| `CONVOMITRA_NVIDIA_TIMEOUT` | Hosted request timeout | 180 seconds |
+| `CONVOMITRA_OLLAMA_MODEL` | Local model identifier | `phi3:mini` |
+| `CONVOMITRA_OLLAMA_URL` | Local Ollama endpoint | `http://127.0.0.1:11434` |
+| `CONVOMITRA_ENABLE_OUTBOUND_DISPATCH` | Global outbound permission | Disabled unless exactly `true` |
+| `CONVOMITRA_TIMEZONE` | Connector schedule timezone | `Asia/Kolkata` |
+| `CONVOMITRA_ACTIVE_START` | Initial active-window start | `02:30` |
+| `CONVOMITRA_ACTIVE_END` | Initial active-window end | `07:30` |
+| `CONVOMITRA_MAX_NIGHTLY_CONTACTS` | Maximum distinct contacts per local day | Defaults to 5; values are capped at 5 |
+| `CONVOMITRA_MEDIA_RETENTION_DAYS` | Local media retention | 7 days |
+
+The dashboard's saved schedule and operating mode are persisted in the connector database and take precedence over the initial environment defaults after they have been saved. A contact must also have its own automatic-reply permission enabled.
+
+A contact slot is reserved when the first outbound attempt is made for that contact on that local calendar day. Failed or ambiguous attempts still consume that slot.
+
+## Troubleshooting
+
+### Dashboard says the connector is disconnected
+
+- Confirm the connector process or systemd service is running.
+- Confirm that WhatsApp is still linked on the phone.
+- Check the connector logs for pairing, authentication, or connection errors.
+- Confirm that `whatsapp-connector/.data/api-token` exists and that the dashboard can read it.
+
+### `curl http://127.0.0.1:8765/health` returns `Unauthorized`
+
+This is expected when the Bearer token is omitted. Use the authenticated health-check command in step 8.
+
+### `EADDRINUSE` on port 8765
+
+Another connector process is already listening on the port. Do not start a second copy. If you use systemd, let systemd manage the connector and stop any manually started copy.
+
+### Dashboard cannot find the connector token
+
+Start the connector first and wait for it to create `whatsapp-connector/.data/api-token`. Then restart the dashboard.
+
+### NVIDIA authentication fails
+
+Check that `NVIDIA_API_KEY` is set in the repository-root `.env` file, that the key is valid, and that the dashboard was started after the environment file was updated. Do not paste the key into logs or support requests.
+
+## Privacy and security
+
+CONVOMITRA may process highly personal conversation content. Treat all local data as sensitive.
+
+- Keep the repository-root `.env` file private.
+- Keep `whatsapp-connector/.data/` private; it contains the linked-device session, API token, database, and downloaded media.
+- Do not commit credentials, databases, message history, or media.
+- Keep the dashboard and connector API bound to loopback.
+- Do not expose local API ports to the internet or LAN.
+- Only process contacts and conversations you are authorised to access.
+- Understand that hosted AI providers receive the context sent to them.
+- Review WhatsApp terms, applicable privacy obligations, and local laws.
+- Do not use the project for spam, bulk messaging, unsolicited outreach, or harassment.
+- Prefer a secondary/test WhatsApp account while evaluating the unofficial connector.
+
+## Limitations
+
+- This is an unofficial linked-device integration and may break when WhatsApp changes its protocol.
+- WhatsApp controls which historical messages are synchronised; a full history import is not guaranteed.
+- Historical media is not automatically backfilled.
+- Media download does not mean the content is understood; image/video interpretation and voice-note transcription require separate capabilities.
+- Style learning retrieves context at prompt time; it does not fine-tune the model.
+- Long-term relationship milestones outside the available conversation context may not be retained reliably.
+- No guarantee is made that an account will avoid restrictions when using an unofficial WhatsApp client.
+
+## Development checks
+
+From the repository root, with the virtual environment activated:
+
+```bash
+pytest
+ruff check .
+```
+
+For the connector:
+
+```bash
+cd whatsapp-connector
+npm run typecheck
+```
+
+---
+
+**CONVOMITRA is an experimental personal project.** Use it carefully, review every permission, and keep control of what it is allowed to send.

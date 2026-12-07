@@ -47,8 +47,9 @@ def test_nvidia_sends_json_mode_and_disables_thinking_by_default() -> None:
     )
     assert request.get_header("Authorization") == "Bearer test-secret"
     assert payload["model"] == DEFAULT_NVIDIA_MODEL
-    assert payload["response_format"] == {"type": "json_object"}
-    assert payload["chat_template_kwargs"] == {"enable_thinking": False}
+    assert DEFAULT_NVIDIA_MODEL == "nvidia/nemotron-3-ultra-550b-a55b"
+    assert "response_format" not in payload
+    assert payload["reasoning_effort"] == "none"
     assert payload["stream"] is False
 
 

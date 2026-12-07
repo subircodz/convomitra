@@ -23,6 +23,10 @@ from convomitra.llm.nvidia import (
 )
 from convomitra.llm.ollama import OllamaTextGenerator
 
+from convomitra.config import load_project_environment
+
+load_project_environment()
+
 
 class DiagnosticTextGenerator:
     """Retain the last completion so opt-in simulator diagnostics can show it."""
@@ -152,10 +156,7 @@ def main() -> None:
         "--database",
         type=Path,
         default=Path.home() / ".local/share/convomitra/simulator.sqlite3",
-        help=(
-            "Persistent local simulator database "
-            "(default: ~/.local/share/convomitra/simulator.sqlite3)."
-        ),
+        help="Persistent local simulator database (default: ~/.local/share/convomitra/simulator.sqlite3).",
     )
     parser.add_argument(
         "--contact-id",
@@ -192,7 +193,7 @@ def main() -> None:
         default=None,
         help=(
             "Model ID/name. Defaults to phi3:mini for Ollama or "
-            "Nemotron 3.5 Lightning for NVIDIA."
+            "Nemotron 3 Ultra for NVIDIA."
         ),
     )
     parser.add_argument(
