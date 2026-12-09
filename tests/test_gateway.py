@@ -9,6 +9,7 @@ def _gateway(tmp_path, monkeypatch):
     monkeypatch.setenv("CONVOMITRA_TENANTS_DIR", str(tmp_path / "tenants"))
     monkeypatch.setenv("CONVOMITRA_OTP_PEPPER", "test-only-pepper-" + "x" * 48)
     monkeypatch.setenv("CONVOMITRA_COOKIE_SECURE", "false")
+    monkeypatch.setenv("CONVOMITRA_EDGE_PROXY_SECRET", "test-edge-secret-" + "x" * 48)
     sys.modules.pop("convomitra.gateway", None)
     return importlib.import_module("convomitra.gateway")
 
@@ -101,6 +102,7 @@ def test_gateway_requires_session_and_csrf_for_invites(tmp_path, monkeypatch):
     base = f"http://127.0.0.1:{server.server_port}"
     cookie_jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookie_jar))
+    opener.addheaders = [("X-Convomitra-Proxy-Token", gateway.EDGE_PROXY_SECRET)]
     try:
         for path in ("/api/overview", "/app"):
             try:
