@@ -207,3 +207,29 @@ def test_edge_proxy_secret_and_forwarded_origin(tmp_path, monkeypatch):
     assert not gateway._edge_allowed(handler)
     handler.headers["Origin"] = "https://attacker.example"
     assert not gateway._same_origin(handler)
+
+
+def test_edge_proxy_rejects_missing_or_short_server_secret(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    gateway = _gateway(tmp_path, monkeypatch)
+    handler = SimpleNamespace(headers={"X-Convomitra-Proxy-Token": "any-token"})
+    monkeypatch.setattr(gateway, "EDGE_PROXY_SECRET", "")
+    assert not gateway._edge_allowed(handler)
+    monkeypatch.setattr(gateway, "EDGE_PROXY_SECRET", "too-short")
+    assert not gateway._edge_allowed(handler)
+
+
+def test_gateway_configuration_requires_edge_secret_without_public_url(tmp_path, monkeypatch):
+    gateway = _gateway(tmp_path, monkeypatch)
+    monkeypatch.setattr(gateway, "PUBLIC_BASE_URL", "")
+    monkeypatch.setattr(gateway, "EDGE_PROXY_SECRET", "")
+    try:
+        gateway._validate_configuration()
+    except RuntimeError as exc:
+        assert "CONVOMITRA_EDGE_PROXY_SECRET" in str(exc)
+    else:
+        raise AssertionError("Gateway startup must reject a missing edge proxy secret.")
+
+    monkeypatch.setattr(gateway, "EDGE_PROXY_SECRET", "valid-edge-secret-" + "x" * 40)
+    gateway._validate_configuration()
