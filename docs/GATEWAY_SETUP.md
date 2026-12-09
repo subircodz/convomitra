@@ -17,6 +17,44 @@ connector service or alter its saved automation settings.
 
 Do not expose ports 8780, 8765, or any dynamically allocated tenant port.
 
+## Recommended: one-run local gateway setup
+
+The repository includes `scripts/setup_gateway_local.sh` for the owner's existing
+single-host installation. It creates the private gateway environment file,
+generates two independent 256-bit secrets, adds the dashboard proxy settings
+to the existing root `.env` without replacing other entries, installs the
+gateway user service, restarts the existing dashboard so it reads the new
+token, and starts the gateway.
+
+Run this on the Parrot machine:
+
+```bash
+cd ~/convomitra
+git switch main
+git pull --ff-only origin main
+chmod 700 scripts/setup_gateway_local.sh
+./scripts/setup_gateway_local.sh
+```
+
+The script asks for an administrator username and a unique password without
+printing the password. Review its summary and type `YES` to proceed. It
+refuses to overwrite an existing `.gateway.env`, requires the existing
+dashboard service to be active, and requires a clean `main` working tree.
+It does not stop or restart the WhatsApp connector and does not edit WhatsApp
+session files, databases, or message history. It does restart the owner
+dashboard, so the dashboard may be unavailable briefly.
+
+If the script stops with an error, do not repeatedly rerun it. Check the
+specific service status and logs first. If it reports that it has already
+created `.gateway.env`, preserve that file and troubleshoot the existing
+configuration rather than deleting it.
+
+After the script succeeds, continue at **Configure email verification**
+below if you want invited members to use email OTP. SMTP is required for
+member registration and OTP sign-in. Then continue with the Cloudflare Pages
+deployment and tunnel steps. The script does not log in to Cloudflare or
+publish the public portal.
+
 ## 1. Confirm the repository and dependencies
 
 Use the `main` branch:
