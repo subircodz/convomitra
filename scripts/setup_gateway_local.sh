@@ -136,7 +136,9 @@ if ! curl --silent --show-error --max-time 4 http://127.0.0.1:8080/ -o /dev/null
 fi
 
 info "Checking that private files are ignored by Git"
-for private_file in .gateway.env .env; do\n  git check-ignore -q "$private_file" || die "Git ignore check failed for $private_file. Do not commit private files."\ndone
+for private_file in .gateway.env .env; do
+  git check-ignore -q "$private_file" || die "Git ignore check failed for $private_file. Do not commit private files."
+done
 
 printf '\nSETUP COMPLETE\n'
 printf '%s\n' "Gateway:  http://127.0.0.1:8080"
