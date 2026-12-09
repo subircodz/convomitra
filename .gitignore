@@ -21,17 +21,40 @@ env/
 .coverage
 htmlcov/
 
-# Environment and secrets
+# Environment files and secrets
 .env
 .env.*
 !.env.example
+.gateway.env
+.gateway.env.*
 *.pem
 *.key
+*.p12
+*.pfx
+*.token
 
-# Local application data
+# Local application and connector data
 data/
+.data/
+**/.data/
 *.db
+*.sqlite
 *.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# WhatsApp linked-device credentials and sessions
+**/auth_info_baileys/
+**/baileys_auth_info/
+**/.wwebjs_auth/
+**/.wwebjs_cache/
+**/whatsapp-session/
+**/whatsapp-sessions/
+
+# Local logs and runtime output
+logs/
+**/logs/
+*.log
 
 # Editors and operating systems
 .vscode/
