@@ -12,7 +12,7 @@
 
 It is designed to prepare context-aware replies using available conversation history and owner-reviewed communication profiles. Message generation and message delivery are separate operations, with explicit checks around contact selection, profile approval, operating mode, schedule, and outbound authorization.
 
-> **Project status:** Early development and device-level experimentation. The local dashboard, QR-linked connector, history import, contact review, profile synchronization, and live AI draft pipeline are implemented on the `feature/history-learning-dashboard` branch. The integration uses an unofficial WhatsApp Web-compatible client. It is not production-ready, officially supported by Meta, ban-safe, or risk-free.
+> **Project status:** Early development and device-level experimentation. The local dashboard, QR-linked connector, history import, contact review, profile synchronization, and live AI draft pipeline are implemented in the `main` branch. The integration uses an unofficial WhatsApp Web-compatible client. It is not production-ready, officially supported by Meta, ban-safe, or risk-free.
 
 ## At a glance
 
@@ -187,10 +187,10 @@ If a command is missing or your version is too old, install or upgrade that prer
 
 ### 2. Clone the project
 
-Clone the development branch that contains the current dashboard and live reply pipeline:
+Clone the main branch:
 
 ```bash
-git clone --branch feature/history-learning-dashboard --single-branch https://github.com/subircodz/convomitra.git
+git clone --branch main --single-branch https://github.com/subircodz/convomitra.git
 cd convomitra
 ```
 
