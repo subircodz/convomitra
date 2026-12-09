@@ -550,8 +550,8 @@ def _same_origin(handler: BaseHTTPRequestHandler) -> bool:
 
 
 def _edge_allowed(handler: BaseHTTPRequestHandler) -> bool:
-    if not EDGE_PROXY_SECRET:
-        return True
+    if len(EDGE_PROXY_SECRET) < 32:
+        return False
     supplied = handler.headers.get("X-Convomitra-Proxy-Token", "")
     return hmac.compare_digest(supplied, EDGE_PROXY_SECRET)
 
@@ -986,15 +986,19 @@ def _proxy_html(
         })
 
 
-def main() -> None:
+def _validate_configuration() -> None:
+    if len(EDGE_PROXY_SECRET) < 32:
+        raise RuntimeError("Set CONVOMITRA_EDGE_PROXY_SECRET to a random value of at least 32 characters.")
     if PUBLIC_BASE_URL:
         parsed_public_url = urllib.parse.urlsplit(PUBLIC_BASE_URL)
         if parsed_public_url.scheme != "https" or not parsed_public_url.netloc:
             raise RuntimeError("CONVOMITRA_PUBLIC_BASE_URL must be an HTTPS origin.")
-        if len(EDGE_PROXY_SECRET) < 32:
-            raise RuntimeError("Set CONVOMITRA_EDGE_PROXY_SECRET to a random value of at least 32 characters.")
         if len(OWNER_PROXY_TOKEN) < 32:
             raise RuntimeError("Set CONVOMITRA_GATEWAY_PROXY_TOKEN in both gateway and dashboard environments.")
+
+
+def main() -> None:
+    _validate_configuration()
     if not ACCOUNTS.list_accounts_for_bootstrap():
         username = os.environ.get("CONVOMITRA_BOOTSTRAP_USERNAME", "")
         password = os.environ.get("CONVOMITRA_BOOTSTRAP_PASSWORD", "")
