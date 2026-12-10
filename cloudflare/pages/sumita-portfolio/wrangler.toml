@@ -1,0 +1,7 @@
+name = "sumita-sarkar-portfolio"
+compatibility_date = "2026-12-11"
+pages_build_output_dir = "."
+
+[[r2_buckets]]
+binding = "PORTFOLIO_IMAGES"
+bucket_name = "sumita-portfolio-images"
