@@ -265,9 +265,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return AUTH.get_session_user(self._session_token())
 
     def _set_session_cookie(self, token: str, *, clear: bool = False) -> None:
-        secure = os.environ.get("CONVOMITRA_COOKIE_SECURE", "false").strip().lower() not in {
-            "0", "false", "no"
-        }
+        request_host = self.headers.get("Host", "").split(":", 1)[0].strip("[]").lower()
+        local_request = request_host in {"localhost", "127.0.0.1"}
+        secure = not local_request and os.environ.get(
+            "CONVOMITRA_COOKIE_SECURE", "true"
+        ).strip().lower() not in {"0", "false", "no"}
         value = "" if clear else token
         max_age = 0 if clear else 60 * 60 * 24 * 7
         cookie = (
@@ -352,15 +354,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return self._redirect("/login?verified=0")
         if route == "/auth/google":
             try:
-                state = secrets.token_urlsafe(32)
-                nonce = secrets.token_urlsafe(32)
-                with _OAUTH_LOCK:
-                    _OAUTH_PENDING[state] = (nonce, int(datetime.now(UTC).timestamp()) + 600)
                 redirect_uri = AUTH.google_redirect_uri()
                 current_host = self.headers.get("Host", "").split(":", 1)[0].strip("[]").lower()
                 if current_host in {"127.0.0.1", "::1"} and urlsplit(redirect_uri).hostname == "localhost":
                     return self._redirect(f"http://localhost:{PORT}/auth/google")
+                state = secrets.token_urlsafe(32)
+                nonce = secrets.token_urlsafe(32)
                 target = AUTH.google_authorize_url(state, nonce)
+                with _OAUTH_LOCK:
+                    _OAUTH_PENDING[state] = (nonce, int(datetime.now(UTC).timestamp()) + 600)
                 secure = "; Secure" if urlsplit(redirect_uri).scheme == "https" else ""
                 self.send_response(302)
                 self.send_header(
