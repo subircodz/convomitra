@@ -50,15 +50,16 @@ a{color:inherit}.shell{width:min(1160px,calc(100% - 48px));min-height:100vh;marg
 <div class="auth-kicker">Your space starts here</div>
 <h2 id="heading">Welcome back</h2>
 <p class="intro" id="intro">Sign in to continue to your private workspace.</p>
-<a class="google" href="/auth/google"><span class="google-mark">G</span> Continue with Google</a>
-<div class="divider">OR CONTINUE WITH EMAIL</div>
+<a id="googleLink" class="google" href="/auth/google"><span class="google-mark">G</span> Continue with Google</a>
+<div id="divider" class="divider">OR CONTINUE WITH EMAIL</div>
 <div id="nameWrap" class="field hidden"><label for="name">Your name</label><input id="name" autocomplete="name" maxlength="100" placeholder="How should we address you?"></div>
-<div class="field"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></div>
-<div class="field"><label for="password">Password <span id="passwordHint">12 characters minimum</span></label><input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="256" required placeholder="Enter your password"></div>
+<div id="emailWrap" class="field"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></div>
+<div id="passwordWrap" class="field"><label id="passwordLabel" for="password">Password <span id="passwordHint">12 characters minimum</span></label><input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="256" required placeholder="Enter your password"></div>
+<a id="forgotLink" class="back" href="/forgot-password">Forgot password?</a>
 <div id="message" class="message" role="status" aria-live="polite"></div>
 <button id="submit" class="submit" type="button">Sign in securely <span aria-hidden="true">↗</span></button>
 <button id="switch" class="switch" type="button">New to CONVOMITRA? Create an account</button>
-<p class="fine">Email registrations require verification. Your password is securely hashed and never stored as plain text.</p>
+<p id="fine" class="fine">Email registrations require verification. Your password is securely hashed and never stored as plain text.</p>
 <div class="secure-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg> Secure sign-in · Protected private workspace</div>
 <footer class="footer"><b>CONVOMITRA</b>Developed by Subir Sutradhar<br><a class="back" href="/">← Back to homepage</a></footer>
 </div>
@@ -66,20 +67,42 @@ a{color:inherit}.shell{width:min(1160px,calc(100% - 48px));min-height:100vh;marg
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let mode=location.pathname==="/signup"?"signup":"login";
+let mode=location.pathname==="/signup"?"signup":location.pathname==="/forgot-password"?"forgot":location.pathname==="/reset-password"?"reset":"login";
 function showMessage(text,error=false){const box=$("message");box.textContent=text;box.classList.toggle("error",error);box.style.display="block"}
-function setMode(next){mode=next;$("nameWrap").classList.toggle("hidden",mode!=="signup");$("heading").textContent=mode==="signup"?"Create your account":"Welcome back";$("intro").textContent=mode==="signup"?"Join CONVOMITRA with Google or your email address.":"Sign in to continue to your private workspace.";$("submit").innerHTML=mode==="signup"?'Create account <span aria-hidden="true">↗</span>':'Sign in securely <span aria-hidden="true">↗</span>';$("switch").textContent=mode==="signup"?"Already have an account? Sign in":"New to CONVOMITRA? Create an account";$("password").autocomplete=mode==="signup"?"new-password":"current-password";$("passwordHint").textContent=mode==="signup"?"12 characters minimum":"Your password";$("password").placeholder=mode==="signup"?"Create a strong password":"Enter your password";$("message").style.display="none";document.title=(mode==="signup"?"Create account":"Sign in")+" · CONVOMITRA"}
-$("switch").addEventListener("click",()=>{setMode(mode==="login"?"signup":"login");history.replaceState(null,"",mode==="signup"?"/signup":"/login")});
+function setMode(next){
+ mode=next;
+ const login=mode==="login",signup=mode==="signup",forgot=mode==="forgot",reset=mode==="reset";
+ $("nameWrap").classList.toggle("hidden",!signup);
+ $("googleLink").classList.toggle("hidden",!(login||signup));
+ $("divider").classList.toggle("hidden",!(login||signup));
+ $("emailWrap").classList.toggle("hidden",reset);
+ $("passwordWrap").classList.toggle("hidden",forgot);
+ $("forgotLink").classList.toggle("hidden",!login);
+ $("switch").classList.toggle("hidden",reset);
+ $("heading").textContent=signup?"Create your account":forgot?"Reset your password":reset?"Choose a new password":"Welcome back";
+ $("intro").textContent=signup?"Join CONVOMITRA with Google or your email address.":forgot?"Enter the email address linked to your account.":reset?"Choose a new password for your account.":"Sign in to continue to your private workspace.";
+ $("submit").innerHTML=signup?'Create account <span aria-hidden="true">↗</span>':forgot?'Send reset link <span aria-hidden="true">↗</span>':reset?'Save new password <span aria-hidden="true">↗</span>':'Sign in securely <span aria-hidden="true">↗</span>';
+ $("switch").textContent=signup?"Already have an account? Sign in":"Back to sign in";
+ $("passwordLabel").firstChild.textContent=reset?"New password ":"Password ";
+ $("password").autocomplete=signup||reset?"new-password":"current-password";
+ $("passwordHint").textContent=signup||reset?"12 characters minimum":"Your password";
+ $("password").placeholder=signup||reset?"Create a strong password":"Enter your password";
+ $("fine").classList.toggle("hidden",forgot||reset);
+ $("message").style.display="none";
+ document.title=(signup?"Create account":forgot?"Reset password":reset?"Choose a new password":"Sign in")+" · CONVOMITRA";
+}
+$("switch").addEventListener("click",()=>{if(mode==="forgot"){location.assign("/login");return}setMode(mode==="login"?"signup":"login");history.replaceState(null,"",mode==="signup"?"/signup":"/login")});
 $("submit").addEventListener("click",async()=>{
  const button=$("submit");button.disabled=true;
  try{
-  const endpoint=mode==="signup"?"/auth/signup":"/auth/login";
-  const payload={email:$("email").value.trim(),password:$("password").value};
+  const endpoint=mode==="signup"?"/auth/signup":mode==="forgot"?"/auth/password/forgot":mode==="reset"?"/auth/password/reset":"/auth/login";
+  const payload=mode==="forgot"?{email:$("email").value.trim()}:mode==="reset"?{token:new URLSearchParams(location.search).get("token")||"",password:$("password").value}:{email:$("email").value.trim(),password:$("password").value};
   if(mode==="signup")payload.name=$("name").value.trim();
   const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const result=await response.json();
   if(!response.ok)throw new Error(result.error||"Request failed.");
-  if(mode==="signup"){showMessage(result.message||"Check your email to verify your account.");return}
+  if(mode==="signup"||mode==="forgot"){showMessage(result.message||"Check your email for the next step.");return}
+  if(mode==="reset"){location.assign("/login?reset=1");return}
   window.location.assign("/dashboard");
  }catch(error){showMessage(error.message,true)}finally{button.disabled=false}
 });
@@ -87,6 +110,8 @@ $("password").addEventListener("keydown",event=>{if(event.key==="Enter")$("submi
 const params=new URLSearchParams(location.search);
 setMode(mode);
 if(params.get("verified")==="1")showMessage("Email verified. You can now sign in.");
+if(params.get("reset")==="1")showMessage("Password updated. Sign in with your new password.");
+if(mode==="reset"&&!params.get("token"))showMessage("This password reset link is missing its token.",true);
 if(params.get("verified")==="0")showMessage("Verification link is invalid or expired. Please request a new one.",true);
 if(params.get("google")==="failed")showMessage("Google sign-in could not be completed. Please try again.",true);
 </script>
