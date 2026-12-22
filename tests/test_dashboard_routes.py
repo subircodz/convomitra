@@ -121,3 +121,43 @@ def test_password_recovery_post_routes_call_auth_store(running_dashboard, monkey
     assert status == 200
     assert auth.reset == ("one-time-token", "new-password-long")
     assert "updated" in result["message"].lower()
+
+
+def test_google_start_normalizes_loopback_ip_to_localhost(running_dashboard, monkeypatch):
+    class GoogleAuth:
+        @staticmethod
+        def google_redirect_uri():
+            return "http://localhost:8780/auth/google/callback"
+
+    host, port = running_dashboard
+    monkeypatch.setattr(dashboard, "AUTH", GoogleAuth())
+    monkeypatch.setattr(dashboard, "PORT", port)
+    status, location, _ = _get(running_dashboard, "/auth/google")
+    assert status == 302
+    assert location == f"http://localhost:{port}/auth/google"
+
+
+def test_google_start_does_not_mark_localhost_state_cookie_secure(
+    running_dashboard, monkeypatch
+):
+    class GoogleAuth:
+        @staticmethod
+        def google_redirect_uri():
+            return "http://localhost:8780/auth/google/callback"
+
+        @staticmethod
+        def google_authorize_url(state, nonce):
+            return "https://accounts.google.com/o/oauth2/v2/auth?state=" + state
+
+    host, port = running_dashboard
+    monkeypatch.setattr(dashboard, "AUTH", GoogleAuth())
+    connection = HTTPConnection(host, port, timeout=3)
+    connection.request("GET", "/auth/google", headers={"Host": f"localhost:{port}"})
+    response = connection.getresponse()
+    cookie = response.getheader("Set-Cookie", "")
+    assert response.status == 302
+    assert response.getheader("Location", "").startswith("https://accounts.google.com/")
+    assert "convomitra_oauth_state=" in cookie
+    assert "Secure" not in cookie
+    response.read()
+    connection.close()
