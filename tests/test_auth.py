@@ -105,3 +105,78 @@ def test_admin_role_is_selected_from_environment(
     monkeypatch.setenv("CONVOMITRA_ADMIN_EMAIL", "test@example.test")
     session = store.create_session(user)
     assert store.get_session_user(session)["role"] == "admin"
+
+
+def test_password_reset_is_one_time_and_revokes_existing_sessions(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _configured(monkeypatch)
+    store = AuthStore(tmp_path / "auth.sqlite3")
+    verification: dict[str, str] = {}
+    monkeypatch.setattr(
+        store, "_send_verification",
+        lambda email, name, token: verification.update(token=token),
+    )
+    store.create_email_account("Workspace Owner", "owner@example.test", "old-password-long")
+    store.verify_email(verification["token"])
+    user = store.authenticate_password("owner@example.test", "old-password-long")
+    session = store.create_session(user)
+
+    reset: dict[str, str] = {}
+    monkeypatch.setattr(
+        store, "_send_password_reset",
+        lambda email, name, token: reset.update(email=email, token=token),
+    )
+    message = store.request_password_reset("OWNER@example.test")
+    assert message == store.request_password_reset("missing@example.test")
+    assert reset["email"] == "owner@example.test"
+
+    with store._connect() as db:
+        row = db.execute(
+            "SELECT token_hash FROM auth_password_resets WHERE user_id=?",
+            (user["id"],),
+        ).fetchone()
+    assert row["token_hash"] == __import__("hashlib").sha256(
+        reset["token"].encode()
+    ).hexdigest()
+    assert reset["token"] not in row["token_hash"]
+    assert store.get_session_user(session) is not None
+
+    store.reset_password(reset["token"], "new-password-long-123")
+    assert store.get_session_user(session) is None
+    with pytest.raises(AuthError, match="incorrect"):
+        store.authenticate_password("owner@example.test", "old-password-long")
+    assert store.authenticate_password(
+        "owner@example.test", "new-password-long-123"
+    )["id"] == user["id"]
+    with pytest.raises(AuthError, match="invalid or expired"):
+        store.reset_password(reset["token"], "another-password-long")
+
+
+def test_password_reset_requires_a_valid_unexpired_token(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _configured(monkeypatch)
+    store = AuthStore(tmp_path / "auth.sqlite3")
+    with pytest.raises(AuthError, match="invalid or expired"):
+        store.reset_password("not-a-valid-token", "new-password-long")
+
+
+def test_google_dashboard_callback_allows_localhost_only(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from urllib.parse import parse_qs, urlsplit
+
+    monkeypatch.setenv("CONVOMITRA_GOOGLE_CLIENT_ID", "test-client-id")
+    monkeypatch.delenv("CONVOMITRA_GOOGLE_DASHBOARD_REDIRECT_URI", raising=False)
+    store = AuthStore(tmp_path / "auth.sqlite3")
+    target = store.google_authorize_url("state-value", "nonce-value")
+    params = parse_qs(urlsplit(target).query)
+    assert params["redirect_uri"] == ["http://localhost:8780/auth/google/callback"]
+
+    monkeypatch.setenv(
+        "CONVOMITRA_GOOGLE_DASHBOARD_REDIRECT_URI",
+        "http://attacker.example/auth/google/callback",
+    )
+    with pytest.raises(AuthError, match="callback URI"):
+        store.google_authorize_url("state-value", "nonce-value")
