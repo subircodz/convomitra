@@ -487,7 +487,8 @@ class AuthStore:
         parsed = urlsplit(redirect_uri)
         local_http = parsed.scheme == "http" and parsed.hostname == "localhost"
         if (
-            not client_id or not parsed.netloc or not parsed.path.endswith("/auth/google/callback")
+            not client_id or not os.environ.get("CONVOMITRA_GOOGLE_CLIENT_SECRET", "").strip()
+            or not parsed.netloc or not parsed.path.endswith("/auth/google/callback")
             or not (parsed.scheme == "https" or local_http)
         ):
             raise AuthError(
