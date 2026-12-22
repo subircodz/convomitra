@@ -17,11 +17,16 @@ import ssl
 import time
 from email.message import EmailMessage
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 SESSION_SECONDS = 60 * 60 * 24 * 7
 VERIFY_SECONDS = 60 * 60
+PASSWORD_RESET_SECONDS = 20 * 60
+PASSWORD_RESET_MESSAGE = (
+    "If an account exists for that email address, a password reset link will be sent. "
+    "Check your inbox."
+)
 GOOGLE_AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
 GOOGLE_TOKENINFO = "https://oauth2.googleapis.com/tokeninfo"
@@ -90,6 +95,20 @@ class AuthStore:
                     ON auth_sessions(expires_at);
                 CREATE INDEX IF NOT EXISTS idx_auth_verifications_expiry
                     ON auth_verifications(expires_at);
+                CREATE TABLE IF NOT EXISTS auth_password_resets (
+                    token_hash TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+                    expires_at INTEGER NOT NULL,
+                    created_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_auth_password_resets_expiry
+                    ON auth_password_resets(expires_at);
+                CREATE TABLE IF NOT EXISTS auth_password_reset_attempts (
+                    email_hash TEXT NOT NULL,
+                    attempted_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_auth_password_reset_attempts_email_time
+                    ON auth_password_reset_attempts(email_hash, attempted_at);
                 CREATE TABLE IF NOT EXISTS auth_login_attempts (
                     email_hash TEXT NOT NULL,
                     attempted_at INTEGER NOT NULL,
@@ -193,6 +212,127 @@ class AuthStore:
             if username:
                 smtp.login(username, password)
             smtp.send_message(message)
+
+    def request_password_reset(self, email: str) -> str:
+        """Send a one-time password reset link without revealing account existence."""
+        email = _email(email)
+        now = _now()
+        email_key = _hash_token(email)
+        token = ""
+        user = None
+        with self._connect() as db:
+            db.execute(
+                "DELETE FROM auth_password_reset_attempts WHERE attempted_at<?",
+                (now - 86400,),
+            )
+            attempts = db.execute(
+                """SELECT COUNT(*) AS count FROM auth_password_reset_attempts
+                   WHERE email_hash=? AND attempted_at>?""",
+                (email_key, now - 3600),
+            ).fetchone()["count"]
+            if attempts >= 3:
+                return PASSWORD_RESET_MESSAGE
+            db.execute(
+                "INSERT INTO auth_password_reset_attempts(email_hash,attempted_at) VALUES (?,?)",
+                (email_key, now),
+            )
+            user = db.execute(
+                """SELECT id,name,email FROM auth_users
+                   WHERE email=? AND email_verified=1""",
+                (email,),
+            ).fetchone()
+            if user is None:
+                return PASSWORD_RESET_MESSAGE
+            token = secrets.token_urlsafe(32)
+            db.execute("DELETE FROM auth_password_resets WHERE user_id=?", (user["id"],))
+            db.execute(
+                """INSERT INTO auth_password_resets(token_hash,user_id,expires_at,created_at)
+                   VALUES (?,?,?,?)""",
+                (_hash_token(token), user["id"], now + PASSWORD_RESET_SECONDS, now),
+            )
+        try:
+            self._send_password_reset(user["email"], user["name"], token)
+        except Exception:
+            with self._connect() as db:
+                db.execute("DELETE FROM auth_password_resets WHERE token_hash=?", (_hash_token(token),))
+            print("dashboard: password reset email delivery failed.", flush=True)
+        return PASSWORD_RESET_MESSAGE
+
+    def _send_password_reset(self, email: str, name: str, token: str) -> None:
+        """Deliver a short-lived reset link using the configured SMTP account."""
+        host = os.environ.get("CONVOMITRA_SMTP_HOST", "").strip()
+        sender = os.environ.get("CONVOMITRA_SMTP_FROM", "").strip()
+        username = (
+            os.environ.get("CONVOMITRA_SMTP_USER", "").strip()
+            or os.environ.get("CONVOMITRA_SMTP_USERNAME", "").strip()
+        )
+        password = os.environ.get("CONVOMITRA_SMTP_PASSWORD", "")
+        security = os.environ.get("CONVOMITRA_SMTP_SECURITY", "starttls").strip().lower()
+        try:
+            port = int(os.environ.get("CONVOMITRA_SMTP_PORT", "465" if security == "ssl" else "587"))
+        except ValueError as exc:
+            raise AuthError("Email delivery configuration is invalid.") from exc
+        if not all((host, sender, username, password)) or not 1 <= port <= 65535:
+            raise AuthError("Password reset email is not configured.")
+        if security not in {"ssl", "starttls"}:
+            raise AuthError("Email delivery security must be ssl or starttls.")
+        base_url = os.environ.get(
+            "CONVOMITRA_DASHBOARD_RESET_BASE_URL", "http://localhost:8780"
+        ).rstrip("/")
+        parsed = urlsplit(base_url)
+        if not (
+            parsed.scheme == "https" and parsed.netloc
+            or parsed.scheme == "http" and parsed.hostname == "localhost"
+        ):
+            raise AuthError(
+                "Set CONVOMITRA_DASHBOARD_RESET_BASE_URL to an HTTPS URL or localhost URL."
+            )
+        link = base_url + "/reset-password?" + urlencode({"token": token})
+        message = EmailMessage()
+        message["Subject"] = "Reset your CONVOMITRA password"
+        message["From"] = sender
+        message["To"] = email
+        message.set_content(
+            f"Hello {name},\n\nUse this one-time link to reset your CONVOMITRA password. "
+            f"It expires in 20 minutes:\n{link}\n\n"
+            "If you did not request this change, ignore this email. "
+            "Your current password will remain unchanged."
+        )
+        context = ssl.create_default_context()
+        if security == "ssl":
+            with smtplib.SMTP_SSL(host, port, context=context, timeout=15) as smtp:
+                smtp.login(username, password)
+                smtp.send_message(message)
+        else:
+            with smtplib.SMTP(host, port, timeout=15) as smtp:
+                smtp.ehlo()
+                smtp.starttls(context=context)
+                smtp.ehlo()
+                smtp.login(username, password)
+                smtp.send_message(message)
+
+    def reset_password(self, token: str, password: str) -> None:
+        """Consume a valid reset token, update the password, and revoke all sessions."""
+        if not isinstance(token, str) or not token or len(token) > 256:
+            raise AuthError("This password reset link is invalid or expired.")
+        password_hash = self._password_hash(password)
+        now = _now()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                """SELECT user_id FROM auth_password_resets
+                   WHERE token_hash=? AND expires_at>?""",
+                (_hash_token(token), now),
+            ).fetchone()
+            if row is None:
+                raise AuthError("This password reset link is invalid or expired.")
+            user_id = row["user_id"]
+            db.execute(
+                "UPDATE auth_users SET password_hash=? WHERE id=?",
+                (password_hash, user_id),
+            )
+            db.execute("DELETE FROM auth_password_resets WHERE user_id=?", (user_id,))
+            db.execute("DELETE FROM auth_sessions WHERE user_id=?", (user_id,))
 
     def verify_email(self, token: str) -> None:
         now = _now()
@@ -334,11 +474,26 @@ class AuthStore:
             with self._connect() as db:
                 db.execute("DELETE FROM auth_sessions WHERE token_hash=?", (_hash_token(token),))
 
+    @staticmethod
+    def google_redirect_uri() -> str:
+        return os.environ.get(
+            "CONVOMITRA_GOOGLE_DASHBOARD_REDIRECT_URI",
+            "http://localhost:8780/auth/google/callback",
+        ).strip()
+
     def google_authorize_url(self, state: str, nonce: str) -> str:
         client_id = os.environ.get("CONVOMITRA_GOOGLE_CLIENT_ID", "").strip()
-        redirect_uri = os.environ.get("CONVOMITRA_GOOGLE_REDIRECT_URI", "").strip()
-        if not client_id or not redirect_uri.startswith("https://"):
-            raise AuthError("Google sign-in is not configured. Set the Google OAuth client ID and HTTPS redirect URI.")
+        redirect_uri = self.google_redirect_uri()
+        parsed = urlsplit(redirect_uri)
+        local_http = parsed.scheme == "http" and parsed.hostname == "localhost"
+        if (
+            not client_id or not parsed.netloc or not parsed.path.endswith("/auth/google/callback")
+            or not (parsed.scheme == "https" or local_http)
+        ):
+            raise AuthError(
+                "Google sign-in is not configured. Add the dashboard callback URI "
+                "to your Google OAuth client and set the client ID."
+            )
         return GOOGLE_AUTHORIZE + "?" + urlencode({
             "client_id": client_id, "redirect_uri": redirect_uri,
             "response_type": "code", "scope": "openid email profile",
@@ -348,7 +503,7 @@ class AuthStore:
     def exchange_google_code(self, code: str) -> str:
         client_id = os.environ.get("CONVOMITRA_GOOGLE_CLIENT_ID", "").strip()
         client_secret = os.environ.get("CONVOMITRA_GOOGLE_CLIENT_SECRET", "").strip()
-        redirect_uri = os.environ.get("CONVOMITRA_GOOGLE_REDIRECT_URI", "").strip()
+        redirect_uri = self.google_redirect_uri()
         if not client_id or not client_secret or not redirect_uri:
             raise AuthError("Google OAuth credentials are not configured.")
         payload = urlencode({
