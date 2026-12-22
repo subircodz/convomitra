@@ -155,6 +155,12 @@ Without SMTP configuration, member registration and OTP sign-in fail closed.
 The initial administrator can still sign in with the bootstrap password and
 link a verified email later from the admin page.
 
+## Dashboard password recovery
+
+The local owner dashboard includes a one-time email reset link. It is valid for 20 minutes, can be used once, and revokes existing dashboard sessions after the password changes. The response is deliberately the same whether or not an account exists for the supplied email address.
+
+The dashboard reads SMTP settings from the project `.env` first and then from the private `.gateway.env`. It accepts the existing gateway SMTP names, including `CONVOMITRA_SMTP_USERNAME`. Ensure the SMTP sender is allowed to send mail. The reset link defaults to `http://localhost:8780/reset-password`, which is intended to be opened on the same computer as the dashboard. If the dashboard is reached through a trusted HTTPS hostname instead, set `CONVOMITRA_DASHBOARD_RESET_BASE_URL` to that HTTPS base URL.
+
 ## 4. Optional Google sign-in
 
 Deploy the included Cloudflare Pages portal first. It uses the free, stable
@@ -172,7 +178,15 @@ CONVOMITRA_GOOGLE_CLIENT_ID=your-client-id
 CONVOMITRA_GOOGLE_CLIENT_SECRET=your-client-secret
 ```
 
-The administrator must first verify and link an email in the admin page.
+The administrator must first verify and link an email in the admin page for gateway-portal Google sign-in.
+
+The local owner dashboard at `http://localhost:8780` uses a separate callback with the same OAuth client. Add this additional authorized redirect URI in the Google Cloud Console:
+
+`http://localhost:8780/auth/google/callback`
+
+The dashboard reads the Google client ID and secret from the project `.env` or, if absent there, from the private `.gateway.env`. Its callback defaults to the URI above. If you use another local dashboard port, set `CONVOMITRA_GOOGLE_DASHBOARD_REDIRECT_URI` to the exact URI registered in Google Cloud Console. Open the dashboard using `http://localhost:8780`; requests made through `127.0.0.1` are redirected to the matching `localhost` host before Google sign-in.
+
+The local dashboard can create or link its own email account after Google verifies the email. The configured `CONVOMITRA_ADMIN_EMAIL` determines whether that dashboard account receives the admin role. This is separate from the gateway's invite-only account store.
 Members link their Google sign-in to the verified email used during invite
 registration. Google sign-in never creates an account without an invitation.
 
