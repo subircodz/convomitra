@@ -168,6 +168,7 @@ def test_google_dashboard_callback_allows_localhost_only(
     from urllib.parse import parse_qs, urlsplit
 
     monkeypatch.setenv("CONVOMITRA_GOOGLE_CLIENT_ID", "test-client-id")
+    monkeypatch.setenv("CONVOMITRA_GOOGLE_CLIENT_SECRET", "test-client-secret")
     monkeypatch.delenv("CONVOMITRA_GOOGLE_DASHBOARD_REDIRECT_URI", raising=False)
     store = AuthStore(tmp_path / "auth.sqlite3")
     target = store.google_authorize_url("state-value", "nonce-value")
