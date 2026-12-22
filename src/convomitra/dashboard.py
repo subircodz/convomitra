@@ -14,6 +14,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, unquote, urlsplit
 from urllib.request import Request, urlopen
 
+from dotenv import dotenv_values
+
 from convomitra.auth import AuthError, AuthStore
 from convomitra.config import load_project_environment
 from convomitra.core.communication import (
@@ -35,6 +37,16 @@ from convomitra.llm.ollama import OllamaTextGenerator
 load_project_environment()
 
 ROOT = Path(__file__).resolve().parents[2]
+_GATEWAY_ENV = dotenv_values(ROOT / ".gateway.env")
+for _key in (
+    "CONVOMITRA_GOOGLE_CLIENT_ID", "CONVOMITRA_GOOGLE_CLIENT_SECRET",
+    "CONVOMITRA_SMTP_HOST", "CONVOMITRA_SMTP_PORT", "CONVOMITRA_SMTP_SECURITY",
+    "CONVOMITRA_SMTP_USERNAME", "CONVOMITRA_SMTP_PASSWORD", "CONVOMITRA_SMTP_FROM",
+):
+    if not os.environ.get(_key) and _GATEWAY_ENV.get(_key):
+        os.environ[_key] = str(_GATEWAY_ENV[_key])
+if not os.environ.get("CONVOMITRA_SMTP_USER") and os.environ.get("CONVOMITRA_SMTP_USERNAME"):
+    os.environ["CONVOMITRA_SMTP_USER"] = os.environ["CONVOMITRA_SMTP_USERNAME"]
 CONNECTOR_DB = Path(os.environ.get("CONVOMITRA_CONNECTOR_DB", ROOT / "whatsapp-connector/.data/whatsapp.sqlite3"))
 CONNECTOR_TOKEN = Path(os.environ.get("CONVOMITRA_CONNECTOR_TOKEN", ROOT / "whatsapp-connector/.data/api-token"))
 APP_DB = Path(os.environ.get("CONVOMITRA_APP_DB", Path.home() / ".local/share/convomitra/convomitra.sqlite3"))
@@ -253,7 +265,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return AUTH.get_session_user(self._session_token())
 
     def _set_session_cookie(self, token: str, *, clear: bool = False) -> None:
-        secure = os.environ.get("CONVOMITRA_COOKIE_SECURE", "true").strip().lower() not in {
+        secure = os.environ.get("CONVOMITRA_COOKIE_SECURE", "false").strip().lower() not in {
             "0", "false", "no"
         }
         value = "" if clear else token
@@ -344,12 +356,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 nonce = secrets.token_urlsafe(32)
                 with _OAUTH_LOCK:
                     _OAUTH_PENDING[state] = (nonce, int(datetime.now(UTC).timestamp()) + 600)
+                redirect_uri = AUTH.google_redirect_uri()
+                current_host = self.headers.get("Host", "").split(":", 1)[0].strip("[]").lower()
+                if current_host in {"127.0.0.1", "::1"} and urlsplit(redirect_uri).hostname == "localhost":
+                    return self._redirect(f"http://localhost:{PORT}/auth/google")
                 target = AUTH.google_authorize_url(state, nonce)
+                secure = "; Secure" if urlsplit(redirect_uri).scheme == "https" else ""
                 self.send_response(302)
                 self.send_header(
                     "Set-Cookie",
                     "convomitra_oauth_state=" + state
-                    + "; Path=/auth/google/callback; HttpOnly; SameSite=Lax; Secure; Max-Age=600",
+                    + "; Path=/auth/google/callback; HttpOnly; SameSite=Lax; Max-Age=600" + secure,
                 )
                 self.send_header("Location", target)
                 self.send_header("Cache-Control", "no-store")
@@ -380,7 +397,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return self._redirect("/dashboard", session=AUTH.create_session(user))
             except AuthError:
                 return self._redirect("/login?google=failed")
-        if route in {"/login", "/signup"}:
+        if route in {"/login", "/signup", "/forgot-password", "/reset-password"}:
             try:
                 body = AUTH_HTML_PATH.read_bytes()
             except OSError:
@@ -481,6 +498,26 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._json(503, {"error": str(exc)})
 
     def do_POST(self) -> None:
+        if self.path == "/auth/password/forgot":
+            if not self._origin_ok():
+                return self._json(403, {"error": "Invalid request origin."})
+            try:
+                data = self._body()
+                message = AUTH.request_password_reset(str(data.get("email", "")))
+                return self._json(202, {"message": message})
+            except AuthError as exc:
+                return self._json(400, {"error": str(exc)})
+        if self.path == "/auth/password/reset":
+            if not self._origin_ok():
+                return self._json(403, {"error": "Invalid request origin."})
+            try:
+                data = self._body()
+                AUTH.reset_password(
+                    str(data.get("token", "")), str(data.get("password", "")),
+                )
+                return self._json(200, {"message": "Password updated. Sign in with your new password."})
+            except AuthError as exc:
+                return self._json(400, {"error": str(exc)})
         if self.path == "/auth/signup":
             if not self._origin_ok():
                 return self._json(403, {"error": "Invalid request origin."})
