@@ -41,7 +41,7 @@ Endpoints include:
 - GET /health
 - GET /contacts
 - GET /chats
-- GET /chats/:jid/messages?limit=100
+- GET /chats/:jid?limit=100
 - GET /media
 - GET /media/:message_key
 - POST /contacts/:jid/candidate
