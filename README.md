@@ -15,6 +15,8 @@ CONVOMITRA is an **open-source, self-hosted AI communication assistant** built w
 
 **Current supported scope:** the documented setup is a single-owner, self-hosted installation. Each developer or user must run an independent instance and use their own WhatsApp account, AI credentials, and local data. The invite-only gateway and multi-user runtime are experimental development work, not supported features.
 
+**Platform support:** the documented single-owner setup is designed to run on Linux, Windows 11, and macOS 13.5 or newer. The Python dashboard and Node.js connector use cross-platform runtimes and filesystem APIs. Automated checks are configured for all three operating systems, but real WhatsApp pairing, native dependency installation, and account behaviour still need community testing on each platform. The optional invite-only gateway, systemd units, and local gateway setup script remain Linux-oriented experimental tooling and are not part of the supported cross-platform setup.
+
 **Important:** the WhatsApp connector uses an unofficial WhatsApp Web-compatible client, not the official Meta WhatsApp Business Platform API. It may break or result in account restrictions. There is no ban-safe or risk-free guarantee.
 
 > **Status and risk:** Experimental development software. Contributions and independent testing are encouraged, but do not treat this project as production-ready. The WhatsApp connector is unofficial and carries account and reliability risks.
@@ -39,23 +41,27 @@ That original motivation is also why CONVOMITRA focuses on conversation context,
 
 ## Requirements
 
-- Linux (Ubuntu, Debian, Parrot OS, or a similar distribution)
+- **Linux:** Ubuntu, Debian, Parrot OS, or a similar distribution
+- **Windows:** Windows 11 (64-bit)
+- **macOS:** macOS 13.5 or newer (Apple Silicon recommended; Intel support depends on the installed Node.js release)
 - Git
 - Python 3.11 or newer
-- Node.js 20.6 or newer and npm
+- Node.js 20.6 or newer and npm (Node.js 22 LTS recommended)
 - A WhatsApp account that can use Linked Devices
 - One AI option:
   - NVIDIA API key for the hosted NVIDIA provider, or
   - Ollama installed locally with a supported model
 
-Check versions:
+Check versions in a terminal. On Windows, use PowerShell or Command Prompt; on macOS/Linux, use Terminal:
 
-```bash
+```text
 git --version
-python3 --version
+python --version
 node --version
 npm --version
 ```
+
+On Windows, if `python` is not found, use `py --version` and the `py -3` launcher in the commands below.
 
 ## Fresh installation
 
@@ -70,6 +76,19 @@ cd convomitra
 
 ### 2. Install the Python application
 
+**Windows (PowerShell):**
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+```
+
+If PowerShell blocks virtual-environment activation, use Command Prompt and run `.venv\Scripts\activate.bat`, then run the two `python -m pip` commands above.
+
+**macOS and Linux:**
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
@@ -79,12 +98,22 @@ python -m pip install -e ".[dev]"
 
 ### 3. Configure your AI provider
 
-Create your own private environment file:
+Create your own private environment file.
+
+**Windows (PowerShell):**
+
+```powershell
+Copy-Item .env.example .env
+```
+
+**macOS and Linux:**
 
 ```bash
 cp .env.example .env
 chmod 600 .env
 ```
+
+On Windows, keep the repository and its `.env` file inside your own user account and do not share it. Windows does not use the same POSIX file-permission model as Linux/macOS.
 
 Edit `.env` and choose one provider.
 
@@ -164,7 +193,17 @@ Keep the connector running. Do not start a second connector instance on the same
 
 ### 7. Start the dashboard
 
-Open a second terminal, return to the repository root, activate the virtual environment, and start the dashboard:
+Open a second terminal, return to the repository root, activate the virtual environment, and start the dashboard.
+
+**Windows (PowerShell):**
+
+```powershell
+cd path\to\convomitra
+.\.venv\Scripts\Activate.ps1
+python -m convomitra.dashboard
+```
+
+**macOS and Linux:**
 
 ```bash
 cd /path/to/your/convomitra
@@ -179,6 +218,16 @@ The dashboard reads the connector API token from `whatsapp-connector/.data/api-t
 ### 8. Check the connector
 
 From the repository root:
+
+**Windows (PowerShell):**
+
+```powershell
+$token = (Get-Content whatsapp-connector/.data/api-token -Raw).Trim()
+Invoke-RestMethod -Uri "http://127.0.0.1:8765/health" -Headers @{ Authorization = "Bearer $token" }
+Remove-Variable token
+```
+
+**macOS and Linux:**
 
 ```bash
 TOKEN="$(cat whatsapp-connector/.data/api-token)"
@@ -209,7 +258,17 @@ cd /path/to/your/convomitra/whatsapp-connector
 npm start
 ```
 
-Start the dashboard in another:
+Start the dashboard in another terminal.
+
+**Windows (PowerShell):**
+
+```powershell
+cd path\to\convomitra
+.\.venv\Scripts\Activate.ps1
+python -m convomitra.dashboard
+```
+
+**macOS and Linux:**
 
 ```bash
 cd /path/to/your/convomitra
@@ -217,7 +276,7 @@ source .venv/bin/activate
 python -m convomitra.dashboard
 ```
 
-If you configure systemd services yourself, let systemd own each process. Do not also start the same process manually, or you may get an `EADDRINUSE` port conflict.
+The optional systemd service files and `scripts/setup_gateway_local.sh` are Linux-specific. They are not required for the documented single-owner setup. Do not run the same process both manually and through a service manager, or you may get an `EADDRINUSE` port conflict.
 
 ## Configuration
 
@@ -323,7 +382,17 @@ The current project uses Python, SQLite, Node.js, TypeScript, and a local web da
 
 ## Development checks
 
-From the repository root:
+From the repository root, activate the virtual environment first.
+
+**Windows (PowerShell):**
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+ruff check src tests
+pytest -q
+```
+
+**macOS and Linux:**
 
 ```bash
 source .venv/bin/activate
@@ -331,7 +400,7 @@ ruff check src tests
 pytest -q
 ```
 
-For the connector:
+For the connector, on all three platforms:
 
 ```bash
 cd whatsapp-connector
@@ -339,7 +408,7 @@ npm ci
 npm run typecheck
 ```
 
-The GitHub Actions workflow runs the Python checks and connector typecheck on pushes and pull requests to `main`.
+GitHub Actions runs the Python checks on Linux, Windows, and macOS with Python 3.11 and 3.13. It also installs and type-checks the WhatsApp connector on all three operating systems. A green workflow is the automated compatibility check; it does not replace testing WhatsApp pairing and real account behaviour on each platform.
 
 ## Project scope and licensing
 
