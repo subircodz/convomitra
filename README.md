@@ -26,7 +26,7 @@ CONVOMITRA is an experimental, self-hosted personal communication assistant. It 
 - Linux (Ubuntu, Debian, Parrot OS, or a similar distribution)
 - Git
 - Python 3.11 or newer
-- Node.js 20 or newer and npm
+- Node.js 20.6 or newer and npm
 - A WhatsApp account that can use Linked Devices
 - One AI option:
   - NVIDIA API key for the hosted NVIDIA provider, or
