@@ -19,6 +19,14 @@ CONVOMITRA is an **open-source, self-hosted AI communication assistant** built w
 
 > **Status and risk:** Experimental development software. Contributions and independent testing are encouraged, but do not treat this project as production-ready. The WhatsApp connector is unofficial and carries account and reliability risks.
 
+## Why CONVOMITRA exists
+
+CONVOMITRA began with a simple, human motivation: **sometimes people we care about feel lonely, and we cannot always be available to talk.** The project explores whether a personal AI assistant can help keep everyday conversations going with thoughtful, context-aware replies, while respecting each person's preferences and boundaries.
+
+The aim is not to replace friends, family, or genuine human connection. It is to explore how technology might help people stay connected when distance, busy schedules, or limited availability make conversation harder. Any real-world use must be transparent, consensual, and respectful. An AI assistant should never impersonate a person, pressure someone to respond, or continue contacting someone who does not want to engage.
+
+That original motivation is also why this project focuses on conversation context, individual communication preferences, human review, and guarded message delivery. The software is still experimental, and its ability to support meaningful interaction must not be overstated.
+
 ## What is included
 
 - **WhatsApp connector:** QR pairing, linked-device session storage, best-effort contact/chat/history sync, and a local authenticated API.
