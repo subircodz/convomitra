@@ -7,11 +7,19 @@
 <h1 align="center">CONVOMITRA</h1>
 <p align="center"><strong>Your conversations. Your voice. Your AI.</strong></p>
 
-CONVOMITRA is an experimental, self-hosted personal communication assistant. It combines a Python conversation engine and local dashboard with a Node.js WhatsApp linked-device connector. It can use conversation history and owner-reviewed contact settings to prepare context-aware reply drafts.
+CONVOMITRA is an **open-source, self-hosted AI communication assistant** built with Python and Node.js. It connects to a user's own WhatsApp linked device, organises locally stored conversation context, and helps prepare context-aware reply drafts through configurable AI providers such as NVIDIA and Ollama.
+
+**Development status:** CONVOMITRA is an early-stage project under active development. It is not production-ready. The codebase, architecture, security controls, reliability, documentation, and deployment model need further testing and improvement. The project is public so developers can inspect the implementation, report issues, contribute fixes, improve tests, and help make it more robust.
+
+**Contributors are welcome.** Please read [CONTRIBUTING.md](CONTRIBUTING.md), review the [open issues](https://github.com/subircodz/convomitra/issues), and submit focused pull requests. Before proposing major architectural changes, open an issue to discuss the design.
+
+**Current supported scope:** the documented setup is a single-owner, self-hosted installation. Each developer or user must run an independent instance and use their own WhatsApp account, AI credentials, and local data. The invite-only gateway and multi-user runtime are experimental development work, not supported features.
+
+**Important:** the WhatsApp connector uses an unofficial WhatsApp Web-compatible client, not the official Meta WhatsApp Business Platform API. It may break or result in account restrictions. There is no ban-safe or risk-free guarantee.
 
 **This repository currently documents and supports a single-owner, self-hosted installation.** Each person who clones it must run their own copy, connect their own WhatsApp account, configure their own AI provider, and keep their own data and credentials on their own machine. The invite-only gateway and multi-user runtime are experimental development work, not part of the supported setup described below. Multi-user support will be handled as a separate future phase.
 
-> **Status and risk:** Early-stage experimental software, not production-ready. The WhatsApp connector uses an unofficial WhatsApp Web-compatible client, not an official Meta API. It may break or result in account restrictions. There is no ban-safe or risk-free guarantee.
+> **Status and risk:** Experimental development software. Contributions and independent testing are encouraged, but do not treat this project as production-ready. The WhatsApp connector is unofficial and carries account and reliability risks.
 
 ## What is included
 
@@ -271,6 +279,39 @@ The repository's `.gitignore` excludes common local secrets and runtime data, bu
 - Style context is retrieved at prompt time; it is not model fine-tuning.
 - Generated drafts can be wrong. Review them.
 - No guarantee is made that use of an unofficial client will avoid account restrictions.
+
+## How to contribute
+
+CONVOMITRA needs developers who can help turn an experimental prototype into a more reliable and maintainable project. Useful areas include:
+
+- **Reliability:** error handling, retries, process recovery, and connector stability.
+- **Security and privacy:** authentication, local data protection, permission boundaries, and threat modelling.
+- **Testing:** integration tests, realistic failure scenarios, and repeatable installation tests.
+- **Architecture:** clearer module boundaries, maintainability, and documented interfaces.
+- **Documentation:** setup guides, troubleshooting, diagrams, and examples verified on clean machines.
+- **Accessibility and usability:** making the local dashboard easier to understand and operate.
+
+Start with a small, reproducible issue or improvement. Do not include real WhatsApp conversations, personal data, credentials, tokens, or session files in issues, logs, screenshots, or pull requests. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and [SECURITY.md](SECURITY.md) for responsible security reporting.
+
+## Frequently asked questions
+
+### What is CONVOMITRA?
+CONVOMITRA is an experimental, open-source, self-hosted AI communication assistant. It uses a Python conversation engine, a local dashboard, and a Node.js WhatsApp linked-device connector to prepare context-aware reply drafts.
+
+### Is CONVOMITRA production-ready?
+No. It is under active development. Reliability, security, deployment, and multi-user support need further validation. Use it only if you understand the risks and can manage your own installation.
+
+### Does CONVOMITRA use the official WhatsApp Business API?
+No. The current connector uses an unofficial WhatsApp Web-compatible client. It is not the official Meta WhatsApp Business Platform API and may stop working or lead to account restrictions.
+
+### Can I run my own copy?
+The documented setup is designed for one owner on a self-managed machine. Each installation must use its own WhatsApp account, credentials, and local data. Do not reuse another person's session or database.
+
+### Can developers contribute?
+Yes. Developers can report bugs, improve tests and documentation, review security, and submit code changes. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
+### Which technologies does CONVOMITRA use?
+The current project uses Python, SQLite, Node.js, TypeScript, and a local web dashboard. AI inference can be configured with a hosted NVIDIA provider or local Ollama, subject to the project's current implementation and configuration.
 
 ## Development checks
 
