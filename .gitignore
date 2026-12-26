@@ -56,6 +56,14 @@ logs/
 **/logs/
 *.log
 
+
+# Node.js dependencies and generated tooling state
+node_modules/
+**/node_modules/
+.wrangler/
+**/.wrangler/
+*.tsbuildinfo
+
 # Editors and operating systems
 .vscode/
 .idea/
