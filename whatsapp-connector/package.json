@@ -3,8 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=20"},
-  "scripts": {"start": "tsx src/index.ts", "typecheck": "tsc --noEmit"},
+  "engines": {
+    "node": ">=20.6"
+  },
+  "scripts": {
+    "start": "node --env-file=../.env --import tsx src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
     "@periskope/baileys": "7.0.0-rc13-alpha-32",
     "better-sqlite3": "^12.4.1",
