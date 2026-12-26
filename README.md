@@ -9,15 +9,13 @@
 
 CONVOMITRA is an **open-source, self-hosted AI communication assistant** built with Python and Node.js. It connects to a user's own WhatsApp linked device, organises locally stored conversation context, and helps prepare context-aware reply drafts through configurable AI providers such as NVIDIA and Ollama.
 
-**Development status:** CONVOMITRA is an early-stage project under active development. It is not production-ready. The codebase, architecture, security controls, reliability, documentation, and deployment model need further testing and improvement. The project is public so developers can inspect the implementation, report issues, contribute fixes, improve tests, and help make it more robust.
+**Development status:** CONVOMITRA is an early-stage project under active development. It is not production-ready. The codebase, architecture, security controls, reliability, documentation, and deployment model need further testing and improvement. The project is being prepared for open-source collaboration so developers can inspect the implementation, report issues, contribute fixes, improve tests, and help make it more robust.
 
 **Contributors are welcome.** Please read [CONTRIBUTING.md](CONTRIBUTING.md), review the [open issues](https://github.com/subircodz/convomitra/issues), and submit focused pull requests. Before proposing major architectural changes, open an issue to discuss the design.
 
 **Current supported scope:** the documented setup is a single-owner, self-hosted installation. Each developer or user must run an independent instance and use their own WhatsApp account, AI credentials, and local data. The invite-only gateway and multi-user runtime are experimental development work, not supported features.
 
 **Important:** the WhatsApp connector uses an unofficial WhatsApp Web-compatible client, not the official Meta WhatsApp Business Platform API. It may break or result in account restrictions. There is no ban-safe or risk-free guarantee.
-
-**This repository currently documents and supports a single-owner, self-hosted installation.** Each person who clones it must run their own copy, connect their own WhatsApp account, configure their own AI provider, and keep their own data and credentials on their own machine. The invite-only gateway and multi-user runtime are experimental development work, not part of the supported setup described below. Multi-user support will be handled as a separate future phase.
 
 > **Status and risk:** Experimental development software. Contributions and independent testing are encouraged, but do not treat this project as production-ready. The WhatsApp connector is unofficial and carries account and reliability risks.
 
