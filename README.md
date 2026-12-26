@@ -42,8 +42,8 @@ That original motivation is also why CONVOMITRA focuses on conversation context,
 ## Requirements
 
 - **Linux:** Ubuntu, Debian, Parrot OS, or a similar distribution
-- **Windows:** Windows 11 (64-bit)
-- **macOS:** macOS 13.5 or newer (Apple Silicon recommended; Intel support depends on the installed Node.js release)
+- **Windows:** 64-bit Windows with a supported Python and Node.js release (Windows 10/11 recommended)
+- **macOS:** A currently supported macOS release with a supported Python and Node.js release
 - Git
 - Python 3.11 or newer
 - Node.js 20.6 or newer and npm (Node.js 22 LTS recommended)
