@@ -16,10 +16,12 @@ concurrency:
 
 jobs:
   python:
-    name: Python tests and lint
-    runs-on: ubuntu-latest
+    name: Python tests and lint (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.11", "3.13"]
     steps:
       - name: Check out repository
@@ -41,11 +43,20 @@ jobs:
         run: pytest -q
 
   javascript-and-connector:
-    name: JavaScript checks and WhatsApp connector typecheck
-    runs-on: ubuntu-latest
+    name: JavaScript checks and WhatsApp connector (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -61,15 +72,19 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
+          import os
           import re
+          import subprocess
 
           html = Path("src/convomitra/auth.html").read_text(encoding="utf-8")
           scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.DOTALL)
           if not scripts:
               raise SystemExit("No inline authentication script found.")
-          Path("/tmp/convomitra-auth.js").write_text("\\n".join(scripts), encoding="utf-8")
+          script_path = Path(os.environ["RUNNER_TEMP"]) / "convomitra-auth.js"
+          script_path.write_text("\n".join(scripts), encoding="utf-8")
+          subprocess.run(["node", "--check", str(script_path)], check=True)
+          script_path.unlink(missing_ok=True)
           PY
-          node --check /tmp/convomitra-auth.js
 
       - name: Install locked connector dependencies
         working-directory: whatsapp-connector
