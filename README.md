@@ -99,7 +99,24 @@ ollama list
 
 Ollama must be running and reachable at the configured `CONVOMITRA_OLLAMA_URL` (default `http://127.0.0.1:11434`). Local inference avoids sending prompt context to a hosted model provider, but it does not remove the need to secure local data.
 
-### 4. Install the WhatsApp connector
+### 4. Configure dashboard sign-in (required)
+
+The dashboard requires an administrator account. For a local installation, use your own Google OAuth 2.0 Web application credentials.
+
+1. Open the Google Cloud Console and create or select a project.
+2. Configure the OAuth consent screen. If the app is in Testing mode, add your own Google account as a test user.
+3. Create an OAuth Client ID with application type **Web application**.
+4. Add this exact authorised redirect URI:
+
+   `http://localhost:8780/auth/google/callback`
+
+5. Copy the client ID and client secret into your private `.env` file.
+6. Set `CONVOMITRA_ADMIN_EMAIL` to the same Google account email you will use to sign in.
+7. Save the file. The first successful Google sign-in with that matching email receives the local administrator role.
+
+Keep the Google client secret private. Do not use a production/public callback for this local-only setup. Email/password registration is a separate optional path and requires HTTPS plus a correctly configured SMTP server.
+
+### 5. Install the WhatsApp connector
 
 From the repository root:
 
@@ -109,7 +126,7 @@ npm ci
 npm run typecheck
 ```
 
-### 5. Start and pair your own WhatsApp account
+### 6. Start and pair your own WhatsApp account
 
 Start the connector:
 
@@ -129,7 +146,7 @@ It contains the linked-device credentials, API token, local database, and downlo
 
 Keep the connector running. Do not start a second connector instance on the same port.
 
-### 6. Start the dashboard
+### 7. Start the dashboard
 
 Open a second terminal, return to the repository root, activate the virtual environment, and start the dashboard:
 
@@ -143,7 +160,7 @@ Open [http://127.0.0.1:8780](http://127.0.0.1:8780).
 
 The dashboard reads the connector API token from `whatsapp-connector/.data/api-token`, so start the connector first. Keep the dashboard and connector bound to loopback. Do not expose ports 8780 or 8765 to the internet or your LAN.
 
-### 7. Check the connector
+### 8. Check the connector
 
 From the repository root:
 
@@ -155,7 +172,7 @@ unset TOKEN
 
 The endpoint requires the Bearer token. An unauthenticated request returning `Unauthorized` is expected and does not, by itself, indicate that the connector is down.
 
-### 8. Review contacts and keep sending disabled
+### 9. Review contacts and keep sending disabled
 
 In the dashboard:
 
