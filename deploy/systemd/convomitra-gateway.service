@@ -1,0 +1,22 @@
+[Unit]
+Description=CONVOMITRA invite-only authentication gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/convomitra
+EnvironmentFile=-%h/convomitra/.gateway.env
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+ExecStart=%h/convomitra/.venv/bin/convomitra-gateway
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=%h/.local/share/convomitra
+
+[Install]
+WantedBy=default.target

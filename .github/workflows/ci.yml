@@ -1,0 +1,80 @@
+name: CONVOMITRA CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: convomitra-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python tests and lint
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install project and development tools
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+
+      - name: Run Ruff
+        run: ruff check src tests
+
+      - name: Run Python tests
+        run: pytest -q
+
+  javascript-and-connector:
+    name: JavaScript checks and WhatsApp connector typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: whatsapp-connector/package-lock.json
+
+      - name: Check Cloudflare Pages Worker syntax
+        run: node --check cloudflare/pages/public/_worker.js
+
+      - name: Check dashboard authentication JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          html = Path("src/convomitra/auth.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.DOTALL)
+          if not scripts:
+              raise SystemExit("No inline authentication script found.")
+          Path("/tmp/convomitra-auth.js").write_text("\\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/convomitra-auth.js
+
+      - name: Install locked connector dependencies
+        working-directory: whatsapp-connector
+        run: npm ci
+
+      - name: Type-check connector
+        working-directory: whatsapp-connector
+        run: npm run typecheck

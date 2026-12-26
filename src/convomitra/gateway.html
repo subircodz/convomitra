@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CONVOMITRA · Your conversations. Your voice. Your AI.</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+:root{color-scheme:dark;--bg:#09131f;--panel:#111f30;--line:#26394d;--muted:#9aafc3;--text:#edf5fa;--accent:#32c6a4;--bad:#ff8c8c}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 10% 0%,#12333a 0,transparent 40%),var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif;display:grid;place-items:center;padding:24px}
+main{width:min(100%,470px)}.brand{display:flex;align-items:center;gap:13px;margin:0 0 26px}.brand img{width:54px;height:54px}.brand strong{letter-spacing:.14em}.brand small{display:block;color:var(--muted);letter-spacing:0}
+.panel{background:linear-gradient(145deg,#142438,#0f1c2b);border:1px solid var(--line);border-radius:22px;padding:28px;box-shadow:0 24px 80px #0005}h1{font-size:25px;margin:0 0 6px}.sub{color:var(--muted);margin:0 0 23px}
+label{display:block;font-size:13px;color:#c7d6e2;margin:14px 0 6px}input{width:100%;padding:13px 14px;border-radius:11px;border:1px solid #344b62;background:#091522;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #32c6a422}
+button,.linkbtn{display:block;width:100%;border:0;border-radius:11px;padding:13px 16px;background:var(--accent);color:#05231f;font-weight:750;font:inherit;cursor:pointer;margin-top:17px;text-align:center;text-decoration:none}button.secondary,.linkbtn.secondary{background:#20344a;color:var(--text);border:1px solid #3a526a}button:disabled{opacity:.5;cursor:wait}
+.tabs{display:flex;gap:8px;margin-bottom:19px}.tabs button{margin:0;background:#1b2d40;color:var(--muted);padding:9px}.tabs button.active{background:#244b4b;color:#eafff9}
+.note{font-size:12px;color:var(--muted);margin-top:16px}.status{margin-top:14px;color:var(--accent);min-height:22px}.status.error{color:var(--bad)}.hidden{display:none!important}
+footer{text-align:center;color:#7890a5;font-size:12px;margin-top:22px}.dashboard{width:min(100%,800px)}.dashhead{display:flex;justify-content:space-between;align-items:center;gap:12px}.dashhead button{width:auto;margin:0}.offline{padding:20px;border:1px solid var(--line);border-radius:14px;color:#f5d8a8;background:#241f17;margin-top:20px}
+</style>
+</head>
+<body>
+<main id="auth" class="auth">
+<div class="brand"><img src="/favicon.svg" alt=""><div><strong>CONVOMITRA</strong><small>Your conversations. Your voice. Your AI.</small></div></div>
+<section class="panel" id="authPanel">
+<div class="tabs"><button id="loginTab" class="active" type="button">Sign in</button><button id="registerTab" type="button">Join with invite</button></div>
+<div id="loginView">
+<h1>Welcome back</h1><p class="sub">Sign in to your private workspace.</p>
+<form id="loginForm">
+<label for="username">Username</label><input id="username" name="username" autocomplete="username" required>
+<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
+<button type="submit">Continue</button>
+</form>
+<a class="linkbtn secondary" href="/auth/google/start">Continue with Google</a>
+</div>
+<div id="registerView" class="hidden">
+<h1>You're invited</h1><p class="sub">Registration is available only with a one-time invitation.</p>
+<form id="registerStartForm">
+<label for="email">Email address</label><input id="email" type="email" autocomplete="email" required>
+<button type="submit">Verify email</button>
+</form>
+<form id="registerFinishForm" class="hidden">
+<label for="otp">Six-digit email code</label><input id="otp" inputmode="numeric" maxlength="6" required>
+<label for="invitation">Invitation token</label><input id="invitation" required>
+<label for="newUsername">Choose username</label><input id="newUsername" minlength="3" maxlength="32" required>
+<label for="newPassword">Choose password (12+ characters)</label><input id="newPassword" type="password" minlength="12" maxlength="256" required>
+<button type="submit">Create account</button>
+</form>
+</div>
+<div id="loginOtpView" class="hidden">
+<h1>Check your email</h1><p class="sub">Enter the sign-in code we sent to your verified email address.</p>
+<form id="loginOtpForm"><label for="loginOtp">Six-digit code</label><input id="loginOtp" inputmode="numeric" maxlength="6" required><button type="submit">Verify and sign in</button></form>
+</div>
+<div id="status" class="status" role="status" aria-live="polite"></div>
+<p class="note">Invite-only access. Your WhatsApp account and workspace data are isolated from other members.</p>
+</section>
+</main>
+<main id="workspace" class="dashboard hidden">
+<div class="brand"><img src="/favicon.svg" alt=""><div><strong>CONVOMITRA</strong><small>Your conversations. Your voice. Your AI.</small></div></div>
+<section class="panel">
+<div class="dashhead"><div><h1 id="welcome">Your workspace</h1><p class="sub">Private account workspace</p></div><button class="secondary" id="logout" type="button">Sign out</button></div>
+<p id="offline" class="offline hidden">CONVOMITRA is currently offline. Please contact Subir to turn on the server.</p>
+<a class="linkbtn" id="openApp" href="/app">Open my workspace</a>
+<div id="adminPanel" class="hidden">
+<hr style="border-color:var(--line);margin:24px 0">
+<h2>Invite a member</h2><p class="sub">Create a single-use invitation. Share its token privately.</p>
+<form id="inviteForm"><label for="expiry">Invitation validity</label><select id="expiry" style="width:100%;padding:12px;background:#091522;color:var(--text);border:1px solid #344b62;border-radius:11px"><option value="86400">24 hours</option><option value="172800">48 hours</option><option value="604800">7 days</option></select><button type="submit">Create invitation</button></form>
+<pre id="inviteResult" style="white-space:pre-wrap;overflow-wrap:anywhere;color:var(--accent)"></pre><form id="revokeInviteForm"><label for="revokeToken">Revoke an unused invitation token</label><input id="revokeToken" autocomplete="off" required><button class="secondary" type="submit">Revoke invitation</button></form>
+<hr style="border-color:var(--line);margin:24px 0">
+<h2>Link your Google email</h2><p class="sub">Verify an email address to enable Google sign-in for this account.</p>
+<form id="emailLinkStart"><label for="linkEmail">Email address</label><input id="linkEmail" type="email" required><button type="submit">Send verification code</button></form>
+<form id="emailLinkVerify" class="hidden"><label for="linkCode">Six-digit code</label><input id="linkCode" maxlength="6" inputmode="numeric" required><button type="submit">Verify email</button></form>
+<h2 style="margin-top:28px">Member accounts</h2><div id="accountsList" class="note">Loading accounts…</div>
+<p class="note">Google sign-in is available only after an account has verified and linked its email. Configure Google OAuth credentials on the host.</p>
+</div>
+</section>
+</main>
+<footer>Developed by Subir Sutradhar</footer>
+<script>
+const AUTHENTICATED=false, INITIAL_USER="", INITIAL_ROLE="";
+const $=id=>document.getElementById(id);let registerChallenge='',loginChallenge='';
+function status(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error)}
+function show(view){['loginView','registerView','loginOtpView'].forEach(id=>$(id).classList.toggle('hidden',id!==view));$('loginTab').classList.toggle('active',view==='loginView');$('registerTab').classList.toggle('active',view==='registerView');status('')}
+function csrf(){const m=document.cookie.match(/(?:^|; )convomitra_csrf=([^;]+)/);return m?decodeURIComponent(m[1]):''}
+async function api(path,data){const response=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf()},body:JSON.stringify(data||{})});let result={};try{result=await response.json()}catch{}if(!response.ok)throw new Error(result.error||'Request failed');return result}
+function enter(user,role){$('auth').classList.add('hidden');$('workspace').classList.remove('hidden');$('welcome').textContent='Hello, '+user;$('adminPanel').classList.toggle('hidden',role!=='admin');checkApp();if(role==='admin')loadAccounts()}
+async function checkApp(){try{const r=await fetch('/app',{credentials:'same-origin'});$('offline').classList.toggle('hidden',r.ok);$('openApp').classList.toggle('hidden',!r.ok)}catch{$('offline').classList.remove('hidden');$('openApp').classList.add('hidden')}}
+if(AUTHENTICATED)enter(INITIAL_USER,INITIAL_ROLE);
+else fetch('/api/me',{credentials:'same-origin'}).then(async response=>{if(!response.ok)throw new Error('offline');const user=await response.json();enter(user.username,user.role)}).catch(()=>status('CONVOMITRA is currently offline. Please contact Subir to turn on the server.',true));
+$('loginTab').onclick=()=>show('loginView');$('registerTab').onclick=()=>show('registerView');
+$('loginForm').onsubmit=async e=>{e.preventDefault();status('Signing in…');try{const r=await api('/api/login',{username:$('username').value,password:$('password').value});if(r.otp_required){loginChallenge=r.challenge_token;show('loginOtpView');status('A verification code has been sent.')}else location.reload()}catch(err){status(err.message,true)}};
+$('loginOtpForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/login/verify',{challenge_token:loginChallenge,code:$('loginOtp').value});location.reload()}catch(err){status(err.message,true)}};
+$('registerStartForm').onsubmit=async e=>{e.preventDefault();try{const r=await api('/api/register/start',{email:$('email').value});registerChallenge=r.challenge_token;$('registerFinishForm').classList.remove('hidden');$('registerStartForm').classList.add('hidden');status('Verification code sent.')}catch(err){status(err.message,true)}};
+$('registerFinishForm').onsubmit=async e=>{e.preventDefault();try{await api('/api/register/complete',{challenge_token:registerChallenge,code:$('otp').value,invitation:$('invitation').value,username:$('newUsername').value,password:$('newPassword').value});location.reload()}catch(err){status(err.message,true)}};
+$('logout').onclick=async()=>{try{await api('/api/logout',{});location.reload()}catch(err){status(err.message,true)}};
+$('inviteForm').onsubmit=async e=>{e.preventDefault();try{const r=await api('/api/invitations',{expires_in_seconds:Number($('expiry').value)});$('inviteResult').textContent='Invitation token (copy now): '+r.token+'\\nExpires: '+r.expires_at}catch(err){$('inviteResult').textContent=err.message}};
+let emailChallenge='';
+$('revokeInviteForm').onsubmit=async e=>{e.preventDefault();try{const r=await api('/api/invitations/revoke',{token:$('revokeToken').value});$('inviteResult').textContent=r.revoked?'Invitation revoked.':'No unused invitation matched that token.';$('revokeToken').value=''}catch(err){$('inviteResult').textContent=err.message}};
+$('emailLinkStart').onsubmit=async e=>{e.preventDefault();try{const r=await api('/api/accounts/email/start',{email:$('linkEmail').value});emailChallenge=r.challenge_token;$('emailLinkVerify').classList.remove('hidden');$('inviteResult').textContent='Verification code sent.'}catch(err){$('inviteResult').textContent=err.message}};
+$('emailLinkVerify').onsubmit=async e=>{e.preventDefault();try{await api('/api/accounts/email/verify',{challenge_token:emailChallenge,code:$('linkCode').value});$('inviteResult').textContent='Email verified. Google sign-in can now be linked.';emailChallenge=''}catch(err){$('inviteResult').textContent=err.message}};
+async function loadAccounts(){try{const rows=await (await fetch('/api/accounts',{credentials:'same-origin'})).json();const root=$('accountsList');root.replaceChildren();rows.forEach(row=>{const line=document.createElement('div');line.style.cssText='display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)';const label=document.createElement('span');label.textContent=row.username+' · '+row.role+' · '+row.status;line.append(label);if(row.role==='member'&&row.status==='active'){const b=document.createElement('button');b.className='secondary';b.style.cssText='width:auto;margin:0;padding:7px 10px';b.textContent='Disable';b.onclick=async()=>{if(!confirm('Disable '+row.username+' and stop their workspace?'))return;try{await api('/api/accounts/'+encodeURIComponent(row.id)+'/disable',{});loadAccounts()}catch(err){root.textContent=err.message}};line.append(b)}root.append(line)})}catch{ $('accountsList').textContent='Could not load account list.'}}
+</script>
+</body></html>

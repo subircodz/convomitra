@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">CONVOMITRA mark</title>
+  <desc id="desc">An original abstract conversation symbol formed by two connected rounded shapes.</desc>
+  <defs>
+    <linearGradient id="convomitra-gradient" x1="36" y1="28" x2="218" y2="228" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38D6B0"/>
+      <stop offset="1" stop-color="#168D83"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="68" fill="#101C2C"/>
+  <path d="M62 91c0-23 19-42 42-42h48c23 0 42 19 42 42v21c0 23-19 42-42 42h-23l-28 25v-27c-22-2-39-20-39-42V91Z" fill="url(#convomitra-gradient)"/>
+  <path d="M83 111h66" stroke="#101C2C" stroke-width="12" stroke-linecap="round"/>
+  <path d="M83 135h42" stroke="#101C2C" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="181" cy="176" r="23" fill="#F3F6F4"/>
+  <path d="M171 176h20M181 166v20" stroke="#168D83" stroke-width="7" stroke-linecap="round"/>
+</svg>
