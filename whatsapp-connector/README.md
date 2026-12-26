@@ -1,69 +1,74 @@
-# CONVOMITRA QR WhatsApp Connector (Experimental)
+# CONVOMITRA WhatsApp connector (experimental)
 
-This sidecar uses the same broad linked-device approach documented by Periskope: pair a WhatsApp Web-compatible session by scanning a QR code, then persist contacts, chats and message-history events locally.
+The connector is a separate Node.js transport process. It pairs with WhatsApp through Linked Devices and exposes an authenticated API bound to 127.0.0.1. The Python dashboard reads that local API and uses the Python conversation engine to prepare context-aware reply drafts. The connector itself does not generate AI replies.
 
-It uses Periskope's published @periskope/baileys package. This is an unofficial WhatsApp Web client, not a Meta-supported API. It may break when WhatsApp changes its protocol and cannot be described as ban-safe or risk-free.
+This uses the published @periskope/baileys package. It is an unofficial WhatsApp Web-compatible client, not a Meta-supported API. It may break when WhatsApp changes its protocol and may result in account restrictions. It is not ban-safe or risk-free.
 
-## Implemented in this slice
+## Implemented behavior
 
 - QR pairing through WhatsApp > Linked Devices > Link a Device.
-- Persistent linked-device credentials.
-- Requests full history sync and listens for history, contact, chat and message events.
-- Stores contacts, chat metadata and text/caption messages in local SQLite.
-- For explicitly selected private contacts, downloads incoming image, video, audio, document and sticker media to a private local folder; media files are deleted after the configured retention period (7 days by default).
-- Lists synced contacts and lets the owner select/revoke auto-reply candidates.
-- Exposes a local authenticated API to read chats and messages.
-- Includes a guarded send endpoint that rejects groups and recipients not explicitly selected.
+- Private linked-device credential storage.
+- Best-effort contact, chat, and message-history synchronisation.
+- Local SQLite storage for contacts, chats, text/caption messages, and connector settings.
+- Media download for supported incoming media from selected private contacts, with configurable retention.
+- Authenticated local API for the Python dashboard to read contacts, chats, messages, and downloaded media.
+- Contact selection and per-contact automatic-reply permission.
+- Guarded message transport. The send endpoint rejects groups and unapproved recipients and checks global dispatch permission, Automatic mode, schedule, and daily distinct-contact limit.
 
-This connector is not yet connected to the Python conversation engine or dashboard. The send endpoint is a low-level transport primitive, not permission for autonomous sending. Python policy must approve and validate every draft before calling it.
+The send endpoint is a low-level transport primitive, not permission for autonomous sending. The Python application must prepare and validate a draft before any permitted send call. Outbound dispatch is disabled by default.
 
-WhatsApp controls what history is actually synchronised. Requesting full history does not guarantee every historical message will arrive. This first slice downloads media only from new inbound private messages after that contact has been selected. Historical media is not backfilled yet. Downloading a file is not the same as understanding it: image/video interpretation and voice-note transcription still need the separate media-understanding pipeline. Disappearing-message recovery, reactions, edits and deletes are not implemented.
+## Requirements
 
-## Run
+- Node.js 20.6 or newer
+- npm
 
-Requires Node.js 20+ and npm.
+## Install and run
 
-    npm install
-    npm run typecheck
-    npm start
+From the repository root, create your private .env file as described in the root README. The npm start script reads that file so connector settings are consistent with the Python application.
 
-Scan the QR displayed in the terminal. Data is stored under .data/. Keep the auth directory private: anyone with linked-device credentials may be able to access the WhatsApp account. Never commit .data/.
+From the whatsapp-connector directory, run npm ci, npm run typecheck, and npm start.
 
-The API binds only to 127.0.0.1 and requires the Bearer token in .data/api-token. Do not expose it to the LAN or internet.
+Scan the QR code displayed in the terminal. The connector creates its private .data directory automatically.
 
-## API
+## Local API
 
-Every request requires Authorization: Bearer <token>.
+The API binds only to 127.0.0.1:8765 by default and requires the Bearer token stored in .data/api-token. Do not expose it to the LAN or internet.
+
+Every request requires an Authorization header with the local API token.
+
+Endpoints include:
 
 - GET /health
 - GET /contacts
 - GET /chats
 - GET /chats/:jid/messages?limit=100
-- GET /media (downloaded media metadata)
-- GET /media/:message_key (download the local media file)
+- GET /media
+- GET /media/:message_key
 - POST /contacts/:jid/candidate
 - DELETE /contacts/:jid/candidate
-- POST /messages with JSON {"chatJid":"...","text":"..."}
+- POST /contacts/:jid/auto-reply
+- DELETE /contacts/:jid/auto-reply
+- POST /messages with JSON containing chatJid and text
 
-Synced contacts are not automatically authorised. Candidate selection is explicit. The send endpoint additionally refuses group JIDs.
+Synced contacts are not automatically authorised. Candidate selection and automatic-reply permission are separate checks.
 
-## Risk and privacy
+## Defaults and safety controls
 
-This is an unofficial linked-device integration. WhatsApp may restrict accounts using unofficial clients or automation. Test with a secondary account first, review current WhatsApp terms, and do not use for bulk or unsolicited messaging. No ban-proof guarantee exists.
+- CONVOMITRA_ENABLE_OUTBOUND_DISPATCH=false
+- CONVOMITRA_TIMEZONE=Asia/Kolkata
+- CONVOMITRA_ACTIVE_START=02:30
+- CONVOMITRA_ACTIVE_END=07:30
+- CONVOMITRA_MAX_NIGHTLY_CONTACTS=5
+- CONVOMITRA_MEDIA_RETENTION_DAYS=7
 
-The local database contains private chat text. Protect the device, disk, database and auth directory. Delete .data/ to remove the local connector database and linked-device session; pairing will then be required again.
+The maximum distinct-contact limit is capped at five per local calendar day. A contact is counted when its first outbound attempt is reserved for that day; failed or ambiguous attempts still consume that contact's slot. Further messages to the same contact do not consume another distinct-contact slot.
 
+The connector starts in Manual mode. Delivery requires the global opt-in environment switch, a selected and approved private contact, per-contact automatic replies enabled, Automatic mode, an active schedule window, and available daily contact capacity.
 
-## Overnight contact limit
+## Limitations and privacy
 
-The connector enforces a maximum of five distinct candidate contacts per local calendar day. It can be lowered with `CONVOMITRA_MAX_NIGHTLY_CONTACTS`, but values above five are clamped to five. A contact is counted when the connector reserves its first outbound attempt that day; failed/ambiguous attempts still consume that contact slot. Further messages to the same contact do not consume another distinct-contact slot.
+WhatsApp controls which history is synchronised; requesting full history does not guarantee every historical message will arrive. Historical media is not automatically backfilled. Downloading a media file does not mean that it has been interpreted or transcribed. Disappearing-message recovery, reactions, edits, and deletes are not guaranteed.
 
-The send endpoint also enforces the configured overnight window. Defaults:
+The local database contains private chat text. Protect the device, disk, database, media, and linked-device auth directory. Anyone who obtains linked-device credentials may be able to access the WhatsApp account. Never commit or share .data/.
 
-- `CONVOMITRA_TIMEZONE=Asia/Kolkata`
-- `CONVOMITRA_ACTIVE_START=02:30`
-- `CONVOMITRA_ACTIVE_END=07:30`
-- `CONVOMITRA_MAX_NIGHTLY_CONTACTS=5`
-- `CONVOMITRA_MEDIA_RETENTION_DAYS=7`
-
-This limit is independent of the size of the candidate list. You may select 15–20 candidates while the connector can contact at most five distinct people in one local day.
+Test with a secondary account first. Process only conversations you are authorised to access. Do not use this project for bulk messaging, unsolicited outreach, spam, or harassment. Review WhatsApp's current terms and applicable privacy laws.
